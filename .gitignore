@@ -3,20 +3,27 @@
 /HRIPCB/
 /DSPCBSD/
 /PCB_COMBINED/
+/data/
 
 # Tài liệu tham khảo của nhóm khác
 /results-thamKhaoNhomKhac/
 
-# Trọng số và kết quả huấn luyện
+# Trọng số và kết quả huấn luyện (trừ mô hình cuối cùng trong weights/)
 *.pt
 *.pth
+!/weights/*.pt
 runs/
 
 # Python / Jupyter
 __pycache__/
+*.egg-info/
+.pytest_cache/
 .ipynb_checkpoints/
 .venv/
 venv/
+
+# File tạm
+/.tmp_transfer/
 
 # Hệ điều hành / IDE / Office
 .DS_Store

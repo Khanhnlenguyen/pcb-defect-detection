@@ -1,0 +1,5 @@
+web/vendor/** linguist-vendored
+*.ipynb linguist-documentation
+*.onnx binary
+*.wasm binary
+*.pt binary

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%230b4a31%27/%3E%3Cpath d=%27M0 16h12m8 0h12%27 stroke=%27%23e9a679%27 stroke-width=%276%27/%3E%3Crect x=%2710%27 y=%2710%27 width=%2712%27 height=%2712%27 fill=%27none%27 stroke=%27%23ffe100%27 stroke-width=%272%27/%3E%3C/svg%3E">
+<title>Soi lỗi bo mạch in</title>
+<meta name="claude:search" content="Công cụ nhận dạng lỗi trên ảnh bo mạch in (PCB) bằng YOLOv8, chạy ngay trong trình duyệt. Người dùng chọn ảnh mẫu hoặc tải ảnh lên, xem vị trí và tên của 10 loại lỗi, chỉnh ngưỡng tin cậy, so với nhãn thật và tải kết quả. Nền xanh sơn mạch, nhấn màu đồng. PCB defect detection demo.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--mask:#0b4a31;--mask2:#083a26;--silk:#f3f6ef;--copper:#e9a679;--bg:light-dark(#ffffff,#121512);--ink:light-dark(#17201b,#e9eee9);--soft:light-dark(#54605a,#a3aea7);--line:light-dark(#dde3de,#2c332e);--bar:light-dark(#b8632f,#e9a679);--tint:light-dark(#f4ece5,#1c201c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Chakra Petch","Be Vietnam Pro",sans-serif;font-weight:600;line-height:1.1}
+h1{font-size:clamp(30px,4vw,42px);margin:0}h2{font-size:clamp(26px,3vw,34px);margin:0 0 10px}
+h3{font-size:17px;margin:0 0 4px}p{margin:0 0 12px;max-width:68ch}
+.in{max-width:1240px;margin:auto;padding-inline:20px}
+section{padding-block:56px}
+button,select{font:inherit;min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid var(--copper);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#tool{background:var(--mask);color:var(--silk);padding-block:26px 34px}
+.top{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between;margin-bottom:20px}
+.top p{margin:6px 0 0;color:#cfe0d5}.top a{color:var(--copper);min-height:44px;display:inline-flex;align-items:center}
+.stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:24px;align-items:start}
+#view{position:relative;background:var(--mask2);height:min(68vh,620px);min-height:320px;display:grid;place-items:center;overflow:hidden}
+#view.drop{outline:3px dashed var(--copper);outline-offset:-10px}
+#frame{position:relative}#photo{display:block;width:100%;height:100%}
+#marks{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#marks rect{fill:transparent;stroke:#ffe100;stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer}
+#marks .halo{stroke:#000;stroke-width:5;opacity:.55;pointer-events:none}
+#marks .truth{stroke:#fff;stroke-dasharray:5 4;pointer-events:none}
+#marks .scan{fill:#e9a67933;stroke:var(--copper);pointer-events:none}
+#marks g.on rect.hit{stroke:#fff;stroke-width:4;fill:#ffffff22}
+.tag{position:absolute;transform:translate(0,-100%);background:#ffe100;color:#111;font-weight:600;font-size:13px;line-height:18px;padding:0 5px;pointer-events:none}
+.tag.on{background:#fff}
+#status{position:absolute;left:0;right:0;bottom:0;background:#000b;color:#fff;padding:8px 14px;font-size:14px}
+#status progress{width:100%;height:6px;accent-color:var(--copper);display:block;margin-top:6px}
+.verdict{font-size:30px;margin:0 0 2px}.sub{color:#cfe0d5;font-size:14px;margin:0 0 12px}
+#list{list-style:none;margin:0 0 14px;padding:0;max-height:264px;overflow-y:auto;border-block:1px solid #ffffff2e}
+#list li+li{border-top:1px solid #ffffff1f}
+#list button{display:grid;grid-template-columns:28px minmax(0,1fr) 84px 44px;gap:10px;align-items:center;width:100%;background:none;border:0;color:inherit;text-align:start;padding:4px 6px}
+#list button:hover,#list button.on{background:#ffffff1f}
+#list b{background:#ffe100;color:#111;text-align:center;font-size:13px}
+#list i{height:6px;background:#ffffff2e;display:block}#list i span{display:block;height:100%;background:var(--copper)}
+#list em{font-style:normal;text-align:end;font-variant-numeric:tabular-nums}
+#list .none{padding:14px 6px;color:#cfe0d5}
+.ctl{display:grid;gap:12px}
+.ctl label{display:grid;gap:2px;font-size:14px}.ctl .row{display:flex;justify-content:space-between}
+input[type=range]{width:100%;height:32px;accent-color:var(--copper);margin:0}
+.ctl select{background:var(--mask2);color:inherit;border:1px solid #ffffff4d;padding:0 10px;font-size:16px}
+.ctl .chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:16px}.chk input{width:20px;height:20px;accent-color:var(--copper)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.acts button{background:none;color:inherit;border:1px solid #ffffff66;padding:0 14px}.acts button:hover{background:#ffffff1f}.acts button:disabled{opacity:.45;cursor:default}
+.strip{display:flex;gap:10px;overflow-x:auto;margin-top:18px;padding:4px}
+.strip>*{flex:none;width:92px;height:92px;padding:0;border:0;background:var(--mask2) center/cover}
+.strip button[aria-pressed=true]{outline:3px solid #ffe100}
+#up{background:var(--copper);color:#1c0f05;font-weight:600;width:132px;display:grid;place-items:center;text-align:center;cursor:pointer;font-size:15px;line-height:1.3;padding:8px;position:relative}
+#up input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+#up:focus-within{outline:3px solid #fff}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}#view{height:auto;min-height:0;aspect-ratio:1;max-height:70vh}}
+</style>
+<section id="tool"><div class="in">
+  <header class="top">
+    <div><h1>Soi lỗi bo mạch in</h1><p>Chọn ảnh mẫu hoặc tải ảnh của bạn. Mô hình chạy ngay trên máy bạn, ảnh không gửi đi đâu.</p></div>
+    <a href="https://github.com/Khanhnlenguyen/pcb-defect-detection">Mã nguồn trên GitHub</a>
+  </header>
+  <div class="stage">
+    <div>
+      <div id="view"><div id="frame"><canvas id="photo" role="img" aria-label="Ảnh bo mạch đang kiểm tra"></canvas><svg id="marks" viewBox="0 0 1 1" preserveAspectRatio="none"></svg><div id="tags"></div></div>
+        <div id="status" role="status">Đang tải mô hình<progress max="1" value="0"></progress></div></div>
+      <div class="strip" id="strip"><label id="up">Tải ảnh lên hoặc kéo thả<input id="file" type="file" accept="image/*" multiple></label></div>
+    </div>
+    <div>
+      <p class="verdict num" id="verdict">Đang chuẩn bị</p><p class="sub" id="sub">&nbsp;</p>
+      <ol id="list"></ol>
+      <div class="ctl">
+        <label><span class="row"><span>Ngưỡng tin cậy</span><output id="confOut">25%</output></span><input id="conf" type="range" min="5" max="90" value="25"></label>
+        <label>Loại ảnh<select id="mode"><option value="auto">Tự nhận biết</option><option value="patch">Cận cảnh một vùng mạch</option><option value="board">Cả bo mạch (quét 16 ô)</option></select></label>
+        <label class="chk" id="truthRow"><input id="truth" type="checkbox">Hiện nhãn thật (khung trắng nét đứt)</label>
+        <div class="acts"><button id="save">Lưu ảnh kết quả</button><button id="copy">Chép bảng CSV</button></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:20px 56px}
+.big{font-size:clamp(52px,8vw,84px);color:var(--bar);margin:12px 0 0}
+.pick{display:flex;gap:0;margin:0 0 14px;flex-wrap:wrap}.pick button{background:none;border:1px solid var(--line);color:inherit;padding:0 14px}
+.pick button[aria-pressed=true]{background:var(--mask);color:var(--silk);border-color:var(--mask)}
+.bars{display:grid;gap:10px}.bars div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 44px;gap:12px;align-items:center}
+.bars i{height:16px;background:var(--tint);display:block}.bars i span{display:block;height:100%;background:var(--bar)}
+.bars em{font-style:normal;font-variant-numeric:tabular-nums;text-align:end}
+.soft{color:var(--soft);font-size:14px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><div class="in two">
+  <div><h2 id="mTitle">Độ chính xác trên ảnh chưa từng thấy</h2>
+    <p class="big num" id="mBig">–</p><p id="mNote"></p></div>
+  <div><div class="pick" role="group" aria-label="Chọn tập kiểm tra"><button data-set="closeup" aria-pressed="true">Ảnh cận cảnh</button><button data-set="board" aria-pressed="false">Ảnh cả bo mạch</button></div>
+    <div class="bars" id="bars"></div><p class="soft" style="margin-top:14px">Thanh là AP ở ngưỡng IoU 0,5: 1,00 nghĩa là tìm đủ mọi lỗi và không báo nhầm.</p></div>
+</div></section>
+
+<style>
+#kinds{background:var(--tint)}
+.kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:22px 32px;margin-top:24px}
+.kinds article{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;align-items:start}
+.kinds img{width:104px;height:104px;display:block}.kinds p{font-size:15px;margin:0}
+</style>
+<section id="kinds"><div class="in"><h2>10 loại lỗi mô hình nhận ra</h2><p>Lỗi nằm ở giữa mỗi hình.</p><div class="kinds" id="kindList"></div></div></section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px;margin-top:20px}
+.steps svg{width:100%;max-width:260px;height:auto;display:block;margin-bottom:14px}
+footer{background:var(--mask2);color:#cfe0d5;padding-block:36px;font-size:15px}footer a{color:var(--copper)}footer p{max-width:90ch}
+@media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section><div class="in"><h2>Vì sao phải quét từng ô</h2>
+  <p>Một vết lỗi thường chỉ rộng khoảng 15 pixel. Nếu thu nhỏ cả bo mạch vào mô hình thì vết đó gần như biến mất, nên ảnh được chia nhỏ trước.</p>
+  <div class="steps">
+    <div><svg viewBox="0 0 200 130"><rect width="200" height="130" fill="#0b4a31"/><g stroke="#e9a679" stroke-width="3" fill="none"><path d="M10 30H80L110 60H190M10 60H60L95 95H190M10 95H40L60 115H190"/></g><g fill="#e9a679"><circle cx="80" cy="30" r="7"/><circle cx="150" cy="60" r="7"/><circle cx="130" cy="95" r="7"/></g><g fill="none" stroke="#f3f6ef" stroke-width="2"><rect x="4" y="4" width="70" height="70"/><rect x="56" y="4" width="70" height="70"/><rect x="4" y="50" width="70" height="70"/></g></svg><h3>Chia ô chồng nhau</h3><p>Ảnh cả bo được chia thành 16 ô, mỗi ô chồng lên ô bên cạnh để không cắt đôi vết lỗi.</p></div>
+    <div><svg viewBox="0 0 200 130"><rect width="200" height="130" fill="#0b4a31"/><path d="M0 65H88M112 65H200" stroke="#e9a679" stroke-width="16"/><rect x="78" y="45" width="44" height="40" fill="none" stroke="#ffe100" stroke-width="4"/></svg><h3>Nhận dạng từng ô</h3><p>YOLOv8n tìm vị trí lỗi và chấm điểm cho 10 loại. Mô hình có khoảng 3 triệu tham số nên trình duyệt chạy được.</p></div>
+    <div><svg viewBox="0 0 200 130"><rect width="200" height="130" fill="#0b4a31"/><path d="M0 65H88M112 65H200" stroke="#e9a679" stroke-width="16"/><g fill="none" stroke="#ffe100"><rect x="70" y="40" width="50" height="44" stroke-width="2" stroke-dasharray="5 4"/><rect x="84" y="50" width="46" height="42" stroke-width="2" stroke-dasharray="5 4"/><rect x="78" y="45" width="44" height="40" stroke-width="4"/></g></svg><h3>Gộp kết quả trùng</h3><p>Vết lỗi nằm ở vùng chồng sẽ bị báo hai lần. Bước cuối giữ lại khung có điểm cao nhất.</p></div>
+  </div></div></section>
+<footer><div class="in">
+  <p>Đồ án môn Học sâu, Nhóm 08, lớp DHKHMT19A, Trường Đại học Công nghiệp TP.HCM: Nguyễn Lê Nguyên Khánh, Huỳnh Quốc Anh, Trần Quang Hưng. Giảng viên: TS. Đặng Thị Phúc.</p>
+  <p>Ảnh mẫu lấy từ <a href="https://doi.org/10.1038/s41597-024-03656-8">DsPCBSD+</a> và <a href="https://universe.roboflow.com/ma007/hripcb/dataset/3">HRIPCB</a>, thuộc tập kiểm tra, không dùng để huấn luyện. Đây là bản minh họa học tập, chưa dùng để nghiệm thu bo mạch thật.</p>
+</div></footer>
+
+<script src="vendor/ort.wasm.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

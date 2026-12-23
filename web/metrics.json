@@ -1,0 +1,133 @@
+{
+ "closeup": {
+  "images": 2051,
+  "defects": 4092,
+  "conf": 0.25,
+  "mean": {
+   "ap50": 0.7561,
+   "ap50_95": 0.4009,
+   "precision": 0.7316,
+   "recall": 0.7358
+  },
+  "classes": {
+   "short": {
+    "n": 169,
+    "ap50": 0.8561,
+    "ap50_95": 0.4796,
+    "precision": 0.7447,
+    "recall": 0.8284
+   },
+   "spur": {
+    "n": 929,
+    "ap50": 0.6755,
+    "ap50_95": 0.2604,
+    "precision": 0.7267,
+    "recall": 0.6125
+   },
+   "spurious_copper": {
+    "n": 285,
+    "ap50": 0.739,
+    "ap50_95": 0.3768,
+    "precision": 0.7216,
+    "recall": 0.7368
+   },
+   "open_circuit": {
+    "n": 338,
+    "ap50": 0.8108,
+    "ap50_95": 0.385,
+    "precision": 0.7318,
+    "recall": 0.8314
+   },
+   "mouse_bite": {
+    "n": 546,
+    "ap50": 0.6707,
+    "ap50_95": 0.2549,
+    "precision": 0.7155,
+    "recall": 0.6081
+   },
+   "hole_breakout": {
+    "n": 608,
+    "ap50": 0.9715,
+    "ap50_95": 0.7768,
+    "precision": 0.854,
+    "recall": 0.972
+   },
+   "conductor_scratch": {
+    "n": 448,
+    "ap50": 0.6823,
+    "ap50_95": 0.4083,
+    "precision": 0.6236,
+    "recall": 0.6362
+   },
+   "conductor_foreign_object": {
+    "n": 423,
+    "ap50": 0.5972,
+    "ap50_95": 0.3067,
+    "precision": 0.7121,
+    "recall": 0.5556
+   },
+   "base_foreign_object": {
+    "n": 346,
+    "ap50": 0.8015,
+    "ap50_95": 0.3598,
+    "precision": 0.7539,
+    "recall": 0.841
+   }
+  }
+ },
+ "board": {
+  "images": 120,
+  "defects": 601,
+  "conf": 0.25,
+  "mean": {
+   "ap50": 0.9254,
+   "ap50_95": 0.4322,
+   "precision": 0.602,
+   "recall": 0.9302
+  },
+  "classes": {
+   "short": {
+    "n": 99,
+    "ap50": 0.9129,
+    "ap50_95": 0.3978,
+    "precision": 0.5854,
+    "recall": 0.9697
+   },
+   "spur": {
+    "n": 101,
+    "ap50": 0.8734,
+    "ap50_95": 0.4059,
+    "precision": 0.875,
+    "recall": 0.8317
+   },
+   "spurious_copper": {
+    "n": 100,
+    "ap50": 0.9255,
+    "ap50_95": 0.4497,
+    "precision": 0.4196,
+    "recall": 0.94
+   },
+   "open_circuit": {
+    "n": 100,
+    "ap50": 0.9696,
+    "ap50_95": 0.4405,
+    "precision": 0.6234,
+    "recall": 0.96
+   },
+   "mouse_bite": {
+    "n": 100,
+    "ap50": 0.9049,
+    "ap50_95": 0.3733,
+    "precision": 0.8641,
+    "recall": 0.89
+   },
+   "missing_hole": {
+    "n": 101,
+    "ap50": 0.9663,
+    "ap50_95": 0.5259,
+    "precision": 0.2445,
+    "recall": 0.9901
+   }
+  }
+ }
+}
