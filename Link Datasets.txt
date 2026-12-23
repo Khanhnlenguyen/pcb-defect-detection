@@ -1,0 +1,12 @@
+Thường kỳ 1: OBJECT DETECTION
+Nhóm 8 - Chủ đề: Nhận dạng lỗi trong ảnh PCB
+Các thành viên:
+- Nguyễn Lê Nguyên Khánh
+- Huỳnh Quốc Anh
+- Trần Quang Hưng
+
+
+CÁC BỘ DATASET MÀ NHÓM SỬ DỤNG:
+1. HRIPCB: https://universe.roboflow.com/ma007/hripcb/dataset/3
+2. DeepPCB: https://www.kaggle.com/datasets/liuxiaolong1/pcb-defect-detection-dataset
+3. DSPCBSD+: https://figshare.com/articles/dataset/DsPCBSD_/24970329

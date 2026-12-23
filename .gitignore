@@ -1,0 +1,27 @@
+# Dataset (tải theo link trong README, quá lớn để đưa lên Git)
+/PCB/
+/HRIPCB/
+/DSPCBSD/
+/PCB_COMBINED/
+
+# Tài liệu tham khảo của nhóm khác
+/results-thamKhaoNhomKhac/
+
+# Trọng số và kết quả huấn luyện
+*.pt
+*.pth
+runs/
+
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Hệ điều hành / IDE / Office
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+~$*

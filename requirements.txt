@@ -1,0 +1,17 @@
+ultralytics==8.4.19
+albumentations==2.0.8
+opencv-python
+numpy
+pandas
+matplotlib
+seaborn
+tqdm
+pyyaml
+scikit-learn
+
+# Chỉ cần cho phần Faster R-CNN / DETR
+torch
+torchvision
+transformers
+timm
+torchmetrics
