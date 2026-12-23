@@ -4,14 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pcbdefect"
-version = "2.0.0"
+version = "3.0.0"
 description = "Nhận dạng lỗi trên ảnh bo mạch in bằng YOLOv8"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["numpy", "pillow", "onnxruntime"]
 
 [project.optional-dependencies]
 train = ["ultralytics>=8.4", "onnx", "onnxslim", "matplotlib"]
-dev = ["pytest"]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+pcbdefect = "pcbdefect.__main__:main"
+
+[project.urls]
+Demo = "https://pcb-defect-detection.netlify.app"
+Repository = "https://github.com/Khanhnlenguyen/pcb-defect-detection"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -19,3 +27,12 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py310"
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "W"]
+ignore = ["E731"]

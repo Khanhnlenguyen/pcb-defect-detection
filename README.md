@@ -1,235 +1,420 @@
 <div align="center">
 
-# 🔍 Nhận dạng lỗi trong ảnh PCB
+<img src="web/icons/cover.png" alt="Soi lỗi bo mạch in" width="78%">
 
-**Phát hiện và phân loại 10 loại lỗi trên bo mạch in bằng YOLOv8, chạy ngay trên trình duyệt**
+# Nhận dạng lỗi trong ảnh PCB
 
+**Tìm vị trí và gọi tên 10 loại lỗi trên bo mạch in bằng YOLOv8, chạy ngay trên trình duyệt**
+
+[![Web](https://img.shields.io/badge/web-dùng_thử-0b4731?logo=netlify&logoColor=white)](https://pcb-defect-detection.netlify.app)
+[![Kiểm thử](https://github.com/Khanhnlenguyen/pcb-defect-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/Khanhnlenguyen/pcb-defect-detection/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
-![PyTorch](https://img.shields.io/badge/PyTorch-2.9-EE4C2C?logo=pytorch&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-huấn_luyện-EE4C2C?logo=pytorch&logoColor=white)
 ![YOLOv8](https://img.shields.io/badge/Ultralytics-YOLOv8n-111F68)
-![ONNX](https://img.shields.io/badge/ONNX_Runtime-Web-005CED?logo=onnx&logoColor=white)
+![ONNX](https://img.shields.io/badge/ONNX_Runtime-suy_luận-005CED?logo=onnx&logoColor=white)
 
-Đồ án môn Học sâu · Nhóm 08 · DHKHMT19A · IUH
+Đồ án môn Học sâu, Nhóm 08, lớp DHKHMT19A, Trường Đại học Công nghiệp TP.HCM
 
-[**Dùng thử web**](https://pcb-defect-detection.netlify.app) · [Kết quả](#-kết-quả) · [Dữ liệu](#-dữ-liệu) · [Chạy lại](#-chạy-lại) · [Báo cáo lần 1](#-báo-cáo-lần-1-và-các-lỗi-dữ-liệu-đã-sửa)
+[**Dùng thử web**](https://pcb-defect-detection.netlify.app) &nbsp;|&nbsp; [**Slide báo cáo**](bao-cao/Nhom08_BaoCaoCapNhat.pptx) &nbsp;|&nbsp; [**Notebook kết quả**](notebooks/bao_cao_ket_qua.ipynb) &nbsp;|&nbsp; [Model card](MODEL_CARD.md) &nbsp;|&nbsp; [Nhật ký thay đổi](CHANGELOG.md)
 
-<img src="docs/web_demo.png" alt="Web demo đang nhận dạng lỗi trên ảnh bo mạch" width="100%">
+<img src="docs/images/web_demo.gif" alt="Web đang quét một bo mạch và khoanh các lỗi tìm được" width="92%">
 
 </div>
 
-## 📌 Tóm tắt
+## Mục lục
 
-| Tập test | Ảnh | Lỗi | mAP@0.5 | mAP@0.5:0.95 | Precision | Recall |
-|:---|---:|---:|:---:|:---:|:---:|:---:|
-| **Ảnh cận cảnh** (DsPCBSD+, 9 lớp) | 2.051 | 4.092 | **0,756** | 0,401 | 0,732 | 0,736 |
-| **Ảnh cả bo mạch** (HRIPCB, 6 lớp, bo chưa từng thấy) | 120 | 601 | **0,925** | 0,432 | 0,602 | 0,930 |
+1. [Tóm tắt](#1-tóm-tắt)
+2. [Bài toán và 10 loại lỗi](#2-bài-toán-và-10-loại-lỗi)
+3. [Dữ liệu và các lỗi dữ liệu đã sửa](#3-dữ-liệu-và-các-lỗi-dữ-liệu-đã-sửa)
+4. [Phương pháp](#4-phương-pháp)
+5. [Huấn luyện](#5-huấn-luyện)
+6. [Kết quả](#6-kết-quả)
+7. [Ứng dụng web](#7-ứng-dụng-web)
+8. [Cài đặt và chạy lại](#8-cài-đặt-và-chạy-lại)
+9. [Cấu trúc thư mục](#9-cấu-trúc-thư-mục)
+10. [Hạn chế và hướng phát triển](#10-hạn-chế-và-hướng-phát-triển)
+11. [Nhóm thực hiện](#11-nhóm-thực-hiện)
+12. [Tài liệu tham khảo](#12-tài-liệu-tham-khảo)
 
-<sub>Trung bình theo lớp. Precision và recall đo ở ngưỡng tin cậy 0,25 và IoU 0,5. Số liệu đầy đủ: <a href="docs/metrics.json"><code>docs/metrics.json</code></a>.</sub>
+## 1. Tóm tắt
 
-- **10 lớp lỗi** từ hai bộ dữ liệu, thống nhất về một bảng nhãn.
-- **Dữ liệu được kiểm tra kỹ**: sửa bảng nhãn sai, bỏ ảnh trùng và 660 ảnh có nhãn lệch ([chi tiết](#-báo-cáo-lần-1-và-các-lỗi-dữ-liệu-đã-sửa)).
-- **Tập test tách biệt**: không trùng ảnh gốc với tập train; ảnh bo mạch được chia theo từng bo.
-- **Quét cửa sổ trượt** để tìm lỗi chỉ rộng khoảng 15 pixel trên ảnh cả bo.
-- **Web không cần máy chủ**: mô hình 12 MB chạy bằng WebAssembly, ảnh không rời khỏi máy người dùng.
+| Tập kiểm tra | Ảnh | Lỗi | mAP@0.5 | mAP@0.5:0.95 | Precision | Recall | F1 |
+|:---|---:|---:|:---:|:---:|:---:|:---:|:---:|
+| **Ảnh cận cảnh** (DsPCBSD+, 9 lớp) | 2.051 | 4.092 | **0,80** | 0,42 | 0,78 | 0,75 | 0,76 |
+| **Ảnh cả bo** (HRIPCB, 6 lớp, bo chưa từng thấy) | 120 | 601 | **0,96** | 0,50 | 0,85 | 0,94 | 0,89 |
 
-## 📊 Kết quả
+Chỉ số là trung bình theo lớp. Precision, recall và F1 đo ở ngưỡng tin cậy 0,25 (cận cảnh) và 0,475 (cả bo). Hai ngưỡng này được chọn trên tập validation, không nhìn vào tập kiểm tra. Số liệu đầy đủ nằm trong [`docs/metrics.json`](docs/metrics.json).
 
-### Ảnh cận cảnh
+- **10 loại lỗi** gộp từ hai bộ dữ liệu, dùng chung một bảng nhãn.
+- **Dữ liệu được kiểm tra lại từ đầu**: sửa bảng tên lớp bị gán sai, bỏ thư mục ảnh trùng, bỏ 660 ảnh có nhãn lệch.
+- **Tập kiểm tra tách biệt**: không trùng ảnh gốc với tập huấn luyện, ảnh cả bo được chia theo mẫu bo.
+- **Quét cửa sổ trượt và nhìn bốn lần** để bắt được các vết lỗi chỉ rộng hơn chục pixel.
+- **Ứng dụng web không cần máy chủ**: có phán định đạt hay loại, kiểm tra hàng loạt, in phiếu kiểm tra, thư viện lỗi, chụp bằng camera.
 
-<div align="center"><img src="docs/ap_per_class.png" alt="AP từng lớp trên tập test DsPCBSD+" width="78%"></div>
+## 2. Bài toán và 10 loại lỗi
 
-Mô hình làm tốt nhất với lệch lỗ khoan (0,97), chập mạch (0,86), đứt mạch (0,81). Ba lớp khó nhất là dị vật trên mạch (0,60), mẻ cạnh mạch (0,67), gai đồng (0,68): vết lỗi nhỏ hoặc ranh giới mờ.
+Trên dây chuyền sản xuất, mỗi bo mạch phải được kiểm tra sau khi ăn mòn và trước khi xuất xưởng [16]. Kiểm tra bằng mắt chậm và dễ sót, vì một vết đứt có thể chỉ rộng hơn chục pixel giữa hàng trăm đường mạch.
 
-<div align="center"><img src="docs/predictions_closeup.jpg" alt="So sánh nhãn thật và dự đoán trên 5 ảnh test ngẫu nhiên" width="100%">
-<sub>Năm ảnh lấy ngẫu nhiên từ tập test</sub></div>
+- **Đầu vào**: ảnh cận cảnh một vùng nhỏ, hoặc ảnh chụp cả bo.
+- **Đầu ra**: vị trí từng lỗi (khung chữ nhật), tên lỗi và độ tin cậy.
 
-<details>
-<summary><b>Ma trận nhầm lẫn</b></summary>
+<div align="center"><img src="docs/images/class_gallery.jpg" alt="Mỗi cột là một loại lỗi với bốn ví dụ lấy từ tập huấn luyện" width="100%"></div>
 
-<div align="center"><img src="docs/confusion_matrix.png" alt="Ma trận nhầm lẫn" width="75%"></div>
+| ID | Lớp | Tên tiếng Việt | Nhận ra bằng mắt | Hậu quả thường gặp | Nguồn |
+|:---:|:---|:---|:---|:---|:---|
+| 0 | `short` | Chập mạch | Đồng thừa nối hai đường mạch | Dòng điện đi sai đường | Cả hai |
+| 1 | `spur` | Gai đồng | Mẩu đồng nhọn chìa ra từ cạnh mạch | Dễ chập với mạch bên cạnh | Cả hai |
+| 2 | `spurious_copper` | Đồng dư | Mảng đồng còn sót trên nền | Giảm khoảng cách cách điện | Cả hai |
+| 3 | `open_circuit` | Đứt mạch | Đường mạch bị gián đoạn | Mất kết nối | Cả hai |
+| 4 | `mouse_bite` | Mẻ cạnh mạch | Cạnh đường mạch bị khuyết | Mạch yếu, dễ đứt khi tải lớn | Cả hai |
+| 5 | `hole_breakout` | Lệch lỗ khoan | Lỗ khoan chạm hoặc vượt mép vành đồng | Chân linh kiện tiếp xúc kém | DsPCBSD+ |
+| 6 | `conductor_scratch` | Xước đường mạch | Vết xước trên mặt đồng | Mạch mỏng đi, dễ oxy hóa | DsPCBSD+ |
+| 7 | `conductor_foreign_object` | Dị vật trên mạch | Bụi hoặc cặn trên phần đồng | Ảnh hưởng lớp phủ và hàn | DsPCBSD+ |
+| 8 | `base_foreign_object` | Dị vật trên nền | Bụi hoặc cặn trên phần nền | Có thể gây chập nếu dẫn điện | DsPCBSD+ |
+| 9 | `missing_hole` | Thiếu lỗ | Vành đồng không có lỗ khoan | Không cắm được linh kiện | HRIPCB |
+
+## 3. Dữ liệu và các lỗi dữ liệu đã sửa
+
+### 3.1. Nguồn dữ liệu
+
+| Bộ dữ liệu | Ảnh gốc | Mô tả | Vai trò |
+|:---|---:|:---|:---|
+| [DsPCBSD+](https://figshare.com/articles/dataset/DsPCBSD_/24970329) [16] | 10.259 | Ảnh 226×226 của lỗi thật trên dây chuyền sản xuất, 9 loại lỗi | Huấn luyện, validation, kiểm tra cận cảnh |
+| [HRIPCB](https://universe.roboflow.com/ma007/hripcb/dataset/3) [17] | 693 | Ảnh cả bo của 10 mẫu bo mạch, lỗi được ghép nhân tạo, 6 loại lỗi | Huấn luyện, validation, kiểm tra cả bo |
+
+<table><tr>
+<td width="50%"><img src="docs/images/class_distribution.png" alt="Số lỗi của từng loại trong ba tập"></td>
+<td width="50%"><img src="docs/images/defect_sizes.png" alt="Kích thước lỗi của từng loại"></td>
+</tr><tr>
+<td align="center">Gai đồng nhiều gấp hơn 5 lần thiếu lỗ</td>
+<td align="center">Quá nửa số loại lỗi có kích thước trung vị dưới 20 pixel</td>
+</tr></table>
+
+> [!NOTE]
+> Ảnh gốc không nằm trong repo vì dung lượng lớn. Bản quyền thuộc về tác giả của từng bộ dữ liệu.
+
+### 3.2. Lỗi thứ nhất: tên lớp bị gán sai
+
+Báo cáo lần 1 đọc cả ba thư mục `PCB/`, `DSPCBSD/` và `HRIPCB/` bằng cùng một bảng 6 lớp. Thật ra `PCB/` và `DSPCBSD/` đánh số theo bảng 9 lớp của DsPCBSD+, chỉ `HRIPCB/` dùng bảng 6 lớp.
+
+<div align="center"><img src="docs/images/wrong_names.jpg" alt="Sáu ID với tên cũ và tên đúng, ví dụ ID 0 từng được gọi là missing_hole nhưng thật ra là chập mạch" width="100%"></div>
+
+Khi `data.yaml` khai báo 6 lớp, Ultralytics còn bỏ qua mọi ảnh có ID từ 6 trở lên. Lọc lại `PCB/valid` theo đúng quy tắc đó cho ra số liệu trùng hoàn toàn với log cũ, nên đây chính là điều đã xảy ra:
+
+| | Số ảnh | ID 0 | ID 1 | ID 2 | ID 3 | ID 4 | ID 5 |
+|:---|---:|---:|---:|---:|---:|---:|---:|
+| Log của báo cáo lần 1 | 1.034 | 130 | 681 | 248 | 243 | 288 | 439 |
+| Đếm lại sau khi lọc | 1.034 | 130 | 681 | 248 | 243 | 288 | 439 |
+
+### 3.3. Lỗi thứ hai: nửa số nhãn HRIPCB nằm sai chỗ
+
+Bản HRIPCB trên Roboflow có hai bản cho mỗi ảnh: bản gốc và bản xoay một góc ngẫu nhiên. Nhãn của bản xoay được chép nguyên từ bản gốc, giống hệt nhau ở **656 trên 656 cặp**, nên khung không còn nằm trên vết lỗi.
+
+<div align="center"><img src="docs/images/rotated_labels.jpg" alt="Bên trái khung nằm đúng vết đứt, bên phải ảnh đã xoay nên khung lệch" width="92%"></div>
+
+`prepare.py` tự tìm và bỏ 660 ảnh xoay bằng cách so từng ảnh với ảnh đại diện của cùng mẫu bo. Ảnh hưởng của lỗi này rất lớn: **cùng một mô hình** được chấm 0,49 mAP@0.5 với nhãn lệch và 0,88 với nhãn đúng.
+
+### 3.4. Lỗi thứ ba: ảnh trùng giữa các thư mục
+
+<div align="center"><img src="docs/images/duplicate_images.jpg" alt="Một ảnh gốc trong DSPCBSD và ba bản sao đã biến đổi của nó trong PCB" width="78%"></div>
+
+- 5.453 trên 5.456 ảnh gốc của `PCB/` cũng có trong `DSPCBSD/`. Thư mục `PCB/` chỉ là bản tăng cường của bộ kia.
+- 1.639 trên 1.642 ảnh của `PCB/valid` có bản gốc nằm trong `DSPCBSD/train`. Gộp các thư mục như dự định ban đầu sẽ làm lộ ảnh kiểm tra cho mô hình, một dạng rò rỉ dữ liệu rất phổ biến trong nghiên cứu học máy [21].
+- 333 trên 693 ảnh gốc của HRIPCB nằm ở nhiều hơn một tập.
+
+Phiên bản này bỏ hẳn `PCB/` và chia lại từ đầu.
+
+### 3.5. Cách chia tập
+
+| | Huấn luyện | Validation | Kiểm tra |
+|:---|:---|:---|:---|
+| **DsPCBSD+** | 7.397 ảnh | 809 ảnh, tách từ tập train gốc | 2.051 ảnh, đúng tập valid chính thức |
+| **HRIPCB** | Bo 01, 04, 05, 07, 09, 10, 11 (3.577 ô) | Bo 06 (60 ảnh, 251 ô) | Bo 08 và 12 (120 ảnh, 601 lỗi) |
+
+Chia theo mẫu bo thay vì theo ảnh giúp phép đo trả lời đúng câu hỏi cần biết: mô hình làm việc ra sao trên một bo mạch nó chưa từng thấy.
+
+## 4. Phương pháp
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pcb-pipeline-dark.svg">
+  <img src="docs/pcb-pipeline.svg" alt="Hai bộ dữ liệu được thống nhất về 10 lớp, loại ảnh trùng, cắt ô, huấn luyện YOLOv8n bốn giai đoạn, xuất ONNX, đánh giá và đưa lên web" width="100%">
+</picture>
+
+### 4.1. Mô hình
+
+YOLOv8n [2] kế thừa ý tưởng một giai đoạn của YOLO [1]: một lần chạy cho ra cả khung lẫn tên lớp. Mạng xương sống dùng kết nối tắt kiểu ResNet [5], phần cổ kết hợp đặc trưng nhiều tỉ lệ kiểu FPN [4] nên phù hợp với lỗi có kích thước rất khác nhau. Bản `n` có 3 triệu tham số, đủ nhẹ để chạy trong trình duyệt.
+
+| Thành phần | Lựa chọn | Tài liệu |
+|:---|:---|:---:|
+| Gán mẫu dương | Task-aligned assigner | [6] |
+| Loss tọa độ | CIoU và Distribution Focal Loss | [7], [8] |
+| Bộ tối ưu | AdamW, tốc độ học giảm theo cosine | [9], [10] |
+| Tăng cường | Mosaic, lật ngang, lật dọc, dịch, đổi tỉ lệ, đổi màu | [11] |
+| Khởi tạo | Trọng số huấn luyện trước trên COCO | [3], [12] |
+
+### 4.2. Cắt ô cho ảnh cả bo
+
+Lỗi trong ảnh cả bo nhỏ hơn nhiều so với cả ảnh. Theo ý tưởng của SAHI [14], ảnh được đưa về 640×640 rồi chia thành 16 ô 226×226 chồng nhau 25%. Mỗi ô có cùng tỉ lệ với ảnh DsPCBSD+, nhờ vậy một mô hình dùng được cho cả hai loại ảnh.
+
+<div align="center"><img src="docs/images/sliding_window.jpg" alt="Ba bước: chia ô, nhận dạng từng ô phóng to, gộp kết quả" width="100%"></div>
+
+### 4.3. Nhìn bốn lần rồi gộp
+
+Ảnh bo mạch không có chiều trên dưới cố định, nên mỗi ô được nhận dạng ở bốn hướng: gốc, lật ngang, lật dọc và lật cả hai. Kết quả được gộp bằng Weighted Boxes Fusion [15]: tọa độ lấy trung bình theo điểm tin cậy, còn khung chỉ xuất hiện ở một hướng thì bị hạ điểm.
+
+<div align="center"><img src="docs/images/four_views.jpg" alt="Một ảnh ở bốn hướng, quét một lần bỏ sót lỗi mà gộp bốn lần tìm thấy" width="100%"></div>
+
+| mAP@0.5 trên tập kiểm tra | Quét nhanh (1 lần) | Quét kỹ (4 lần) | Tăng thêm |
+|:---|:---:|:---:|:---:|
+| Ảnh cận cảnh | 0,763 | **0,798** | 3,5 điểm |
+| Ảnh cả bo | 0,930 | **0,956** | 2,6 điểm |
+
+## 5. Huấn luyện
+
+<div align="center"><img src="docs/images/augmentation.jpg" alt="Các ảnh huấn luyện sau khi ghép mosaic, lật và đổi màu" width="88%">
+<br><em>Một phần batch huấn luyện sau khi tăng cường. Số trên khung là ID lớp.</em></div>
+
+| Giai đoạn | Epoch | Kích thước ảnh | Tốc độ học đầu | Ghi chú |
+|:---:|:---:|:---:|:---:|:---|
+| 1 | 16 | 256×256 | 0,001 | Khởi đầu từ trọng số COCO |
+| 2 | 7 | 320×320 | 0,0006 | Tăng độ phân giải |
+| 3 | 8 | 320×320 | 0,0008 | Học lại với nhãn HRIPCB đã sửa |
+| 4 | 6 | 416×416 | 0,0006 | Tăng độ phân giải lần cuối |
+
+<div align="center"><img src="docs/images/training_curves.png" alt="Loss và mAP qua các epoch của mọi giai đoạn" width="100%">
+<br><em>Đường nét đứt là ranh giới giữa các giai đoạn. Từ giai đoạn 3, validation dùng nhãn HRIPCB đã sửa.</em></div>
+
+Biểu đồ dưới chấm lại mô hình cuối mỗi giai đoạn trên **cùng một tập kiểm tra** với nhãn đúng, để thấy mỗi bước đóng góp bao nhiêu:
+
+<div align="center"><img src="docs/images/progress.png" alt="mAP@0.5 của từng giai đoạn trên hai tập kiểm tra" width="100%"></div>
+
+Trước khi đo trên tập kiểm tra, các phương án được so với nhau trên **validation** để chọn ra một bản duy nhất:
+
+| Phương án (mAP@0.5 trên validation) | Cận cảnh, quét nhanh | Cận cảnh, quét kỹ | Cả bo, quét nhanh | Cả bo, quét kỹ |
+|:---|:---:|:---:|:---:|:---:|
+| Giai đoạn 3, ảnh 320 px | 0,730 | 0,763 | 0,828 | 0,881 |
+| **Giai đoạn 4, ảnh 416 px (được chọn)** | 0,734 | **0,766** | 0,867 | **0,928** |
+| Trung bình trọng số hai giai đoạn [27], ảnh 416 px | **0,737** | 0,764 | **0,901** | 0,925 |
+
+Trung bình trọng số giúp chế độ quét nhanh tốt hơn hẳn trên ảnh cả bo, nhưng ở chế độ quét kỹ (mặc định) thì không hơn, nên nhóm giữ bản giai đoạn 4 cho đơn giản.
+
+Toàn bộ quá trình chạy trên 2 nhân CPU, tổng cộng khoảng 5,3 giờ. Phép tính bfloat16 (`--cpu-bf16`) giúp mỗi epoch nhanh hơn trên CPU có hỗ trợ.
+
+## 6. Kết quả
+
+### 6.1. Độ chính xác từng loại lỗi
+
+<div align="center"><img src="docs/images/ap_per_class.png" alt="AP@0.5 của từng loại lỗi ở hai tập kiểm tra" width="100%"></div>
+
+Ba loại dễ nhận nhất là lệch lỗ khoan (0,97), chập mạch (0,88) và đứt mạch (0,86). Ba loại khó nhất là dị vật trên mạch (0,68), xước đường mạch (0,71) và gai đồng (0,73): vết lỗi thường nhỏ, mờ hoặc ranh giới với loại khác không rõ.
+
+| Loại lỗi | Số lỗi | AP@0.5 | AP@0.5:0.95 | Precision | Recall | AP@0.5 trên ảnh cả bo |
+|:---|---:|:---:|:---:|:---:|:---:|:---:|
+| Lệch lỗ khoan (`hole_breakout`) | 608 | **0,97** | 0,79 | 0,84 | 0,97 | – |
+| Chập mạch (`short`) | 169 | **0,88** | 0,48 | 0,83 | 0,82 | 0,96 |
+| Đứt mạch (`open_circuit`) | 338 | **0,86** | 0,42 | 0,77 | 0,83 | 0,99 |
+| Dị vật trên nền (`base_foreign_object`) | 346 | **0,85** | 0,38 | 0,78 | 0,86 | – |
+| Đồng dư (`spurious_copper`) | 285 | **0,77** | 0,39 | 0,79 | 0,73 | 0,98 |
+| Mẻ cạnh mạch (`mouse_bite`) | 546 | **0,73** | 0,29 | 0,77 | 0,66 | 0,98 |
+| Gai đồng (`spur`) | 929 | **0,73** | 0,28 | 0,79 | 0,64 | 0,94 |
+| Xước đường mạch (`conductor_scratch`) | 448 | **0,71** | 0,42 | 0,71 | 0,65 | – |
+| Dị vật trên mạch (`conductor_foreign_object`) | 423 | **0,68** | 0,34 | 0,74 | 0,58 | – |
+| Thiếu lỗ (`missing_hole`) | – | – | – | – | – | 0,89 |
+
+### 6.2. Đường precision và recall
+
+<div align="center"><img src="docs/images/pr_curves.png" alt="Đường precision-recall của từng loại lỗi trên ảnh cận cảnh" width="100%"></div>
+
+### 6.3. Chọn ngưỡng tin cậy
+
+<div align="center"><img src="docs/images/threshold_curves.png" alt="Precision, recall và F1 thay đổi theo ngưỡng" width="100%"></div>
+
+Ngưỡng thấp tìm được nhiều lỗi hơn nhưng báo nhầm cũng tăng. Ngưỡng mặc định là điểm có F1 cao nhất trên validation. Web cho phép kéo ngưỡng và xem ngay sự đánh đổi này.
+
+### 6.4. Ma trận nhầm lẫn
+
+<div align="center"><img src="docs/images/confusion_matrix.png" alt="Ma trận nhầm lẫn trên ảnh cận cảnh, đọc theo hàng" width="88%"></div>
 
 Mô hình ít khi gọi nhầm tên lỗi. Phần lớn sai sót là bỏ sót, thể hiện ở cột cuối.
 
-</details>
+### 6.5. Dự đoán trên ảnh cận cảnh
 
-### Ảnh cả bo mạch
+<div align="center"><img src="docs/images/predictions_closeup.jpg" alt="Nhãn thật ở hàng trên, dự đoán ở hàng dưới" width="100%">
+<br><em>Ảnh lấy ngẫu nhiên từ tập kiểm tra. Hàng trên là nhãn thật, hàng dưới là kết quả của mô hình.</em></div>
 
-| Lớp | Số lỗi | AP@0.5 | Precision | Recall |
-|:---|---:|:---:|:---:|:---:|
-| Đứt mạch (`open_circuit`) | 100 | 0,970 | 0,623 | 0,960 |
-| Thiếu lỗ (`missing_hole`) | 101 | 0,966 | 0,244 | 0,990 |
-| Đồng dư (`spurious_copper`) | 100 | 0,925 | 0,420 | 0,940 |
-| Chập mạch (`short`) | 99 | 0,913 | 0,585 | 0,970 |
-| Mẻ cạnh mạch (`mouse_bite`) | 100 | 0,905 | 0,864 | 0,890 |
-| Gai đồng (`spur`) | 101 | 0,873 | 0,875 | 0,832 |
+### 6.6. Dự đoán trên bo chưa từng thấy
 
-<div align="center"><img src="docs/predictions_board.jpg" alt="Nhãn thật và dự đoán trên một bo mạch test" width="100%"></div>
+<div align="center"><img src="docs/images/predictions_board.jpg" alt="Nhãn thật và dự đoán trên hai mẫu bo của tập kiểm tra" width="100%"></div>
 
-Hai bo mạch test không xuất hiện trong tập train. Mô hình tìm được 93% số lỗi, nhưng ở ngưỡng 0,25 còn báo nhầm nhiều (precision 0,60), nhất là lớp thiếu lỗ và đồng dư. Nâng ngưỡng tin cậy sẽ giảm báo nhầm. mAP@0.5:0.95 chỉ đạt 0,43 vì vết lỗi rất nhỏ nên khung khó khít.
+Hai mẫu bo 08 và 12 không xuất hiện khi huấn luyện. Loại thấp nhất trên ảnh cả bo là thiếu lỗ với AP@0.5 bằng 0,89, cao nhất là đứt mạch với 0,99.
 
-## 🌐 Web demo
+### 6.7. Những ca còn sai
+
+<div align="center"><img src="docs/images/failures.jpg" alt="Các ca bỏ sót hoặc báo nhầm lấy từ tập kiểm tra" width="100%"></div>
+
+### 6.8. So với kết quả đã công bố
+
+Cả bảng đo trên cùng 2.051 ảnh valid chính thức của DsPCBSD+:
+
+| Mô hình | mAP@0.5 | mAP@0.5:0.95 | Nguồn số liệu |
+|:---|:---:|:---:|:---|
+| YOLOv6-L6, đầu vào 1280×1280 | 0,851 | 0,514 | Tác giả bộ dữ liệu [16] |
+| Co-DETR, đầu vào 1333×800 | 0,848 | 0,492 | Tác giả bộ dữ liệu [16] |
+| RT-DETR | 0,848 | 0,492 | Wang và cộng sự [22] |
+| YOLOv8s | 0,841 | 0,507 | Wang và cộng sự [22] |
+| **YOLOv8n của nhóm, đầu vào 416×416** | **0,798** | **0,421** | Tự đo |
+
+Mô hình của nhóm thấp hơn các mô hình trên. Đó là bản nhỏ nhất của YOLOv8, đầu vào nhỏ hơn và chỉ học vài giờ trên CPU. Đổi lại, nó chạy được trong trình duyệt điện thoại. Cách tính điểm của mỗi nhóm có thể khác nhau đôi chút, nên bảng này chỉ cho biết còn cách bao xa. File [`scripts/train_gpu.bat`](scripts/train_gpu.bat) đã sẵn sàng để huấn luyện YOLOv8s trên máy có GPU.
+
+### 6.9. So với báo cáo lần 1
+
+| ID | Tên trong báo cáo lần 1 | Lỗi thật sự | AP@0.5 lần 1 | AP@0.5 hiện tại |
+|:---:|:---|:---|:---:|:---:|
+| 0 | `missing_hole` | `short` (chập mạch) | 0,77 | 0,88 |
+| 1 | `mouse_bite` | `spur` (gai đồng) | 0,58 | 0,73 |
+| 2 | `open_circuit` | `spurious_copper` (đồng dư) | 0,72 | 0,77 |
+| 3 | `short_circuit` | `open_circuit` (đứt mạch) | 0,75 | 0,86 |
+| 4 | `spur` | `mouse_bite` (mẻ cạnh mạch) | 0,64 | 0,73 |
+| 5 | `spurious_copper` | `hole_breakout` (lệch lỗ khoan) | 0,93 | 0,97 |
+
+Hai cột AP đo trên hai tập ảnh khác nhau nên chỉ để tham khảo.
+
+## 7. Ứng dụng web
 
 **Dùng thử: [pcb-defect-detection.netlify.app](https://pcb-defect-detection.netlify.app)**
 
-Mã nguồn nằm trong [`web/`](web/), là trang tĩnh thuần HTML và JavaScript. Người dùng có thể:
+Mô hình được tải về một lần rồi chạy bằng WebAssembly ngay trong trình duyệt. Ảnh không gửi lên máy chủ nào, và trang vẫn dùng được khi mất mạng.
 
-- chọn ảnh mẫu, tải lên, kéo thả hoặc dán ảnh;
-- chỉnh ngưỡng tin cậy, xem từng lỗi trên ảnh và trong danh sách;
-- so kết quả với nhãn thật trên ảnh mẫu;
-- lưu ảnh kết quả hoặc chép bảng CSV.
+<div align="center"><img src="docs/images/web_inspect.png" alt="Màn hình kiểm tra: ảnh bo mạch với các khung lỗi, phán định và danh sách lỗi bên phải" width="100%"></div>
 
-Chạy trên máy:
+**Kiểm tra một ảnh.** Tải lên, kéo thả, dán hoặc chụp bằng camera. Trang đưa ra phán định đạt, xem lại hoặc loại, liệt kê từng lỗi kèm hình phóng to. Có thể bật bản đồ nhiệt, tên lỗi, nhãn thật, phóng to và kéo ảnh, rồi lưu ảnh kết quả, bảng CSV hoặc in phiếu kiểm tra khổ A4.
+
+**Đặt bo chuẩn.** Mô hình có thể báo nhầm ở cùng một chỗ trên mọi bo cùng mẫu. Người dùng đánh dấu chỗ đó một lần, các ảnh cả bo sau sẽ bỏ qua, và phiếu in ghi rõ đã bỏ qua bao nhiêu cảnh báo.
+
+<table><tr>
+<td width="50%"><img src="docs/images/web_batch.png" alt="Bảng kết quả kiểm tra hàng loạt và biểu đồ loại lỗi gặp nhiều"></td>
+<td width="50%"><img src="docs/images/web_library.png" alt="Thư viện lỗi với ví dụ, nguyên nhân, hậu quả và cách xử lý"></td>
+</tr><tr>
+<td><b>Kiểm tra hàng loạt.</b> Chạy lần lượt nhiều ảnh, tổng hợp tỉ lệ đạt, loại lỗi gặp nhiều nhất, xuất CSV và in báo cáo.</td>
+<td><b>Thư viện lỗi và tiêu chí.</b> Ví dụ, nguyên nhân, cách xử lý của từng loại. Người dùng tự đặt loại nào phải loại, loại nào chỉ cần xem lại.</td>
+</tr><tr>
+<td><img src="docs/images/web_model.png" alt="Trang mô hình với AP từng lớp, đường đánh đổi ngưỡng và ma trận nhầm lẫn"></td>
+<td><img src="docs/images/web_sheet.png" alt="Phiếu kiểm tra khổ A4 với ảnh, danh sách lỗi và chỗ ký"></td>
+</tr><tr>
+<td><b>Mô hình.</b> Kéo ngưỡng để xem precision và recall thay đổi, đọc ma trận nhầm lẫn tương tác.</td>
+<td><b>Phiếu kiểm tra.</b> In ra giấy hoặc lưu PDF, có chỗ cho người kiểm tra và người duyệt ký.</td>
+</tr></table>
+
+<div align="center"><img src="docs/images/web_phone.png" alt="Bốn màn hình của trang trên điện thoại ở chế độ tối" width="92%">
+<br><em>Trên điện thoại, chế độ tối theo cài đặt của máy</em></div>
+
+Chạy trang trên máy:
 
 ```bash
 python -m http.server 8000 --directory web
 # mở http://localhost:8000
 ```
 
-Bản trực tuyến chạy trên Netlify, cấu hình trong [`netlify.toml`](netlify.toml). Để trang tự cập nhật sau mỗi lần push, vào Netlify và nối dự án với repo này.
+Bản trực tuyến đặt trên Netlify, cấu hình trong [`netlify.toml`](netlify.toml). Muốn trang tự cập nhật sau mỗi lần push, vào Netlify và nối dự án với repo này.
 
-## 💾 Dữ liệu
+## 8. Cài đặt và chạy lại
 
-<div align="center"><img src="docs/class_gallery.jpg" alt="Ví dụ của 10 lớp lỗi" width="100%"></div>
-
-| ID | Lớp | Tên tiếng Việt | Mô tả | Nguồn |
-|:---:|:---|:---|:---|:---|
-| 0 | `short` | Chập mạch | Đồng thừa nối hai đường mạch | Cả hai |
-| 1 | `spur` | Gai đồng | Mẩu đồng nhọn chìa ra từ cạnh mạch | Cả hai |
-| 2 | `spurious_copper` | Đồng dư | Mảng đồng còn sót lại | Cả hai |
-| 3 | `open_circuit` | Đứt mạch | Đường mạch bị gián đoạn | Cả hai |
-| 4 | `mouse_bite` | Mẻ cạnh mạch | Cạnh đường mạch bị khuyết | Cả hai |
-| 5 | `hole_breakout` | Lệch lỗ khoan | Lỗ khoan lệch, chạm mép vành đồng | DsPCBSD+ |
-| 6 | `conductor_scratch` | Xước đường mạch | Vết xước trên mặt đồng | DsPCBSD+ |
-| 7 | `conductor_foreign_object` | Dị vật trên mạch | Bụi, cặn trên phần đồng | DsPCBSD+ |
-| 8 | `base_foreign_object` | Dị vật trên nền | Bụi, cặn trên phần nền | DsPCBSD+ |
-| 9 | `missing_hole` | Thiếu lỗ | Chân linh kiện thiếu lỗ khoan | HRIPCB |
-
-| Bộ dữ liệu | Ảnh gốc | Vai trò |
-|:---|---:|:---|
-| [DsPCBSD+](https://figshare.com/articles/dataset/DsPCBSD_/24970329) ([bài báo](https://doi.org/10.1038/s41597-024-03656-8)) | 10.259 | Ảnh cận cảnh 226×226 của bo mạch thật |
-| [HRIPCB](https://universe.roboflow.com/ma007/hripcb/dataset/3) (CC BY 4.0) | 693 | Ảnh cả bo, 10 mẫu bo mạch, lỗi được ghép nhân tạo |
-
-**Cách chia tập**
-
-| | Train | Validation | Test |
-|:---|:---|:---|:---|
-| DsPCBSD+ | 7.397 ảnh | 809 ảnh, tách từ tập train gốc | 2.051 ảnh, đúng tập valid chính thức |
-| HRIPCB | Bo 01, 04, 05, 07, 09, 10, 11 | Bo 06 | Bo 08 và 12 |
-
-<table><tr>
-<td width="50%"><img src="docs/class_distribution.png" alt="Số lỗi theo lớp"></td>
-<td width="50%"><img src="docs/defect_sizes.png" alt="Kích thước lỗi theo lớp"></td>
-</tr></table>
-
-> [!NOTE]
-> Ảnh gốc không nằm trong repo vì dung lượng lớn. Hãy tải từ các link trên. Bản quyền thuộc về tác giả của từng bộ dữ liệu.
-
-## 🧠 Phương pháp
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/pcb-pipeline-dark.svg">
-  <img src="docs/pcb-pipeline.svg" alt="Hai bộ dữ liệu được thống nhất về 10 lớp, loại ảnh trùng, cắt ô, huấn luyện YOLOv8n, xuất ONNX, đánh giá và đưa lên web" width="100%">
-</picture>
-
-1. **Đưa hai bộ về cùng tỉ lệ.** Ảnh HRIPCB chụp cả bo nên được cắt thành ô 226×226, đúng cỡ ảnh DsPCBSD+. Nhờ vậy một mô hình học được cả hai.
-2. **Huấn luyện ba giai đoạn** từ trọng số `yolov8n.pt`: 16 epoch ở 256 px, 7 epoch ở 320 px, rồi 8 epoch ở 320 px. Hai giai đoạn đầu chạy trước khi phát hiện nhãn HRIPCB bị lệch; giai đoạn cuối học lại trên nhãn đã sửa. Tăng cường bằng lật hai trục, xoay 90°, mosaic, đổi tỉ lệ và màu.
-3. **Suy luận.** Ảnh cận cảnh đi thẳng vào mô hình. Ảnh cả bo được đưa về 640×640, quét 16 ô chồng nhau 25%, rồi gộp bằng NMS theo lớp.
-
-<div align="center"><img src="docs/training_curves.png" alt="Loss và mAP qua các epoch" width="100%">
-<sub>Đường nét đứt: ranh giới giữa các giai đoạn. Giai đoạn 3 dùng nhãn HRIPCB đã sửa nên tập validation cũng khác.</sub></div>
-
-Toàn bộ quá trình huấn luyện chạy trên 2 nhân CPU, tổng cộng khoảng 3,7 giờ. Có GPU thì nên dùng [`notebooks/train_gpu.ipynb`](notebooks/train_gpu.ipynb) để thử mô hình lớn hơn.
-
-## 🚀 Chạy lại
-
-**Chỉ nhận dạng** (không cần PyTorch):
+### 8.1. Chỉ nhận dạng, không cần PyTorch
 
 ```bash
 pip install -e .
-python -m pcbdefect.infer web/samples/12_open_circuit_05.jpg --out ket_qua.jpg
+pcbdefect detect web/samples/12_open_circuit_05.jpg --out ket_qua
 ```
 
 ```python
 from PIL import Image
 from pcbdefect.infer import Detector
 
-for d in Detector()(Image.open("anh_pcb.jpg"), conf=0.25):
+for d in Detector()(Image.open("anh_pcb.jpg")):
     print(d["class"], d["score"], d["box"])
 ```
 
-**Huấn luyện từ đầu**: tải dữ liệu, đặt `DSPCBSD/` và `HRIPCB/` ở thư mục gốc, mỗi bộ có `train/images`, `train/labels`, `valid/...`.
+### 8.2. Huấn luyện từ đầu
+
+Tải dữ liệu ở [mục 3.1](#31-nguồn-dữ-liệu), đặt `DSPCBSD/` và `HRIPCB/` ở thư mục gốc, mỗi bộ có `train/images`, `train/labels`, `valid/images`, `valid/labels`.
 
 ```bash
-pip install -r requirements.txt
-python -m pcbdefect.prepare --raw . --out data/pcb10
-python -m pcbdefect.train --data data/pcb10/data.yaml --epochs 30 --imgsz 320
-python -m pcbdefect.evaluate --data data/pcb10
-python -m pcbdefect.figures --data data/pcb10
-python -m pcbdefect.webassets --data data/pcb10
+pip install -e ".[train]"
+pcbdefect prepare --raw . --out data/pcb10          # làm sạch, chia tập, cắt ô
+pcbdefect train --epochs 30 --imgsz 320             # huấn luyện
+pcbdefect export runs/detect/runs/pcb10/weights/best.pt --imgsz 320
+pcbdefect evaluate                                  # chọn ngưỡng, đo trên tập kiểm tra
+pcbdefect figures                                   # vẽ các hình trong docs/images
+pcbdefect webassets                                 # cập nhật ảnh mẫu và số liệu cho web
 ```
 
-**Kiểm thử**
+Có GPU thì dùng một trong hai cách:
+
+- **Windows có card NVIDIA**: bấm đúp [`scripts/train_gpu.bat`](scripts/train_gpu.bat).
+- **Google Colab hoặc Kaggle**: mở [`notebooks/train_gpu.ipynb`](notebooks/train_gpu.ipynb).
+
+### 8.3. Kiểm thử
 
 ```bash
+pip install -e ".[dev]"
+ruff check .
 pytest -q
 node --test tests/detector.test.mjs
 ```
 
-## 📁 Cấu trúc
+GitHub Actions chạy các lệnh trên sau mỗi lần push. Bản Python và bản JavaScript dùng chung một thuật toán và đã được đối chiếu trên 45 ảnh mẫu: 119 trên 120 khung trùng nhau về lớp và vị trí (IoU từ 0,8), điểm tin cậy chênh trung bình 0,003.
+
+## 9. Cấu trúc thư mục
 
 ```text
+├── bao-cao/                     # slide báo cáo cập nhật
+├── docs/
+│   ├── images/                  # hình trong README
+│   ├── pcb-pipeline*.svg        # sơ đồ phương pháp, bản sáng và tối
+│   ├── metrics.json             # số liệu trên tập kiểm tra
+│   └── history.json             # kết quả của từng giai đoạn
+├── notebooks/
+│   ├── bao_cao_ket_qua.ipynb    # báo cáo kết quả, đã chạy sẵn
+│   └── train_gpu.ipynb          # huấn luyện trên Colab hoặc Kaggle
+├── scripts/train_gpu.bat        # huấn luyện trên Windows có GPU
 ├── src/pcbdefect/
-│   ├── classes.py      # bảng 10 lớp và ánh xạ ID của từng bộ
-│   ├── prepare.py      # làm sạch, chia tập, cắt ô
-│   ├── train.py        # huấn luyện
-│   ├── infer.py        # suy luận ONNX, cửa sổ trượt
-│   ├── evaluate.py     # đánh giá trên tập test
-│   ├── figures.py      # vẽ các hình trong docs/
-│   └── ...
-├── web/                # web demo và mô hình ONNX
-├── weights/            # trọng số PyTorch
-├── notebooks/          # notebook huấn luyện trên GPU
-├── tests/              # kiểm thử Python và JavaScript
-├── docs/               # hình và số liệu
-└── Nhom08_KiemTraThuongKy01.*   # báo cáo lần 1
+│   ├── classes.py               # bảng 10 lớp, ánh xạ ID của từng bộ
+│   ├── prepare.py               # làm sạch, chia tập, cắt ô
+│   ├── boxes.py                 # đổi tọa độ, NMS, gộp bốn hướng nhìn
+│   ├── infer.py                 # suy luận bằng ONNX Runtime
+│   ├── train.py                 # huấn luyện
+│   ├── metrics.py, evaluate.py  # chỉ số và đánh giá
+│   ├── figures.py               # vẽ hình
+│   ├── webassets.py             # dữ liệu cho web
+│   └── __main__.py              # lệnh pcbdefect
+├── tests/                       # kiểm thử Python và JavaScript
+├── web/                         # ứng dụng web và mô hình ONNX
+├── weights/pcb10.pt             # trọng số PyTorch
+├── Nhom08_KiemTraThuongKy01.*   # báo cáo lần 1, giữ nguyên
+└── MODEL_CARD.md, CHANGELOG.md
 ```
 
-## 🧾 Báo cáo lần 1 và các lỗi dữ liệu đã sửa
+## 10. Hạn chế và hướng phát triển
 
-[Notebook](Nhom08_KiemTraThuongKy01.ipynb) và [slide](Nhom08_KiemTraThuongKy01.pptx) của bài thường kỳ 1 được giữ nguyên. Khi làm phiên bản này, nhóm phát hiện bốn vấn đề:
+**Hạn chế**
 
-**1. Tên lớp bị gán sai.** Hai thư mục `PCB/` và `DSPCBSD/` đánh số theo bảng 9 lớp của DsPCBSD+, nhưng notebook đọc theo bảng 6 lớp của HRIPCB. Kết quả cũ (mAP@0.5 = 0,731) vì vậy đúng về số nhưng sai về tên:
-
-| ID | Tên trong báo cáo cũ | Lỗi thật sự | AP@0.5 cũ | AP@0.5 mới |
-|:---:|:---|:---|:---:|:---:|
-| 0 | `missing_hole` | `short` (Chập mạch) | 0,767 | 0,856 |
-| 1 | `mouse_bite` | `spur` (Gai đồng) | 0,582 | 0,675 |
-| 2 | `open_circuit` | `spurious_copper` (Đồng dư) | 0,723 | 0,739 |
-| 3 | `short` | `open_circuit` (Đứt mạch) | 0,750 | 0,811 |
-| 4 | `spur` | `mouse_bite` (Mẻ cạnh mạch) | 0,635 | 0,671 |
-| 5 | `spurious_copper` | `hole_breakout` (Lệch lỗ khoan) | 0,931 | 0,972 |
-
-Ultralytics còn tự loại các ảnh có ID từ 6 đến 8, nên chỉ 1.034 trên 1.642 ảnh validation được dùng. Lọc lại theo đúng quy tắc này cho ra chính xác số lỗi từng lớp trong log cũ. Hai cột AP đo trên hai tập ảnh khác nhau nên chỉ để tham khảo.
-
-**2. Dữ liệu bị trùng.** 5.453 trên 5.456 ảnh gốc của `PCB/` cũng có trong `DSPCBSD/`, và 333 trên 693 ảnh gốc của HRIPCB nằm ở nhiều tập cùng lúc. Phiên bản này bỏ `PCB/` và chia lại từ đầu.
-
-**3. Nửa số nhãn HRIPCB bị lệch.** Bản HRIPCB trên Roboflow có mỗi ảnh hai bản: bản gốc và bản xoay. Nhãn của bản xoay được chép nguyên từ bản gốc (651 trên 651 cặp giống hệt), nên khung không còn nằm trên vết lỗi. `prepare.py` tự phát hiện và bỏ các ảnh xoay. Ảnh hưởng rất lớn: cùng một mô hình được chấm 0,49 mAP@0.5 với nhãn lệch và 0,88 với nhãn đúng.
-
-**4. Một số hình không phải của nhóm.** Biểu đồ ở mục 6.1, 6.3, 6.7 của notebook và slide 17, 18 là kết quả tham khảo từ nhóm khác. Mọi hình và số liệu trong README này đều do mã nguồn trong repo tạo ra.
-
-## ⚠️ Hạn chế
-
-- Vẫn bỏ sót khoảng 26% lỗi trên ảnh cận cảnh ở ngưỡng 0,25, nhiều nhất là dị vật trên mạch.
-- Chỉ mới huấn luyện mô hình nhỏ nhất (YOLOv8n) trên CPU; Faster R-CNN và DETR chưa được huấn luyện nên chưa có so sánh giữa các kiến trúc.
-- Lỗi trong HRIPCB được ghép nhân tạo, nên kết quả trên bo mạch thật chụp ở điều kiện khác có thể thấp hơn.
-- Ảnh cả bo cần chụp thẳng từ trên xuống và bo chiếm gần hết khung hình.
+- Còn bỏ sót nhiều ở ảnh cận cảnh: mô hình chỉ tìm được 58% số lỗi dị vật trên mạch, 64% gai đồng và 65% xước đường mạch.
+- Hay báo nhầm **thiếu lỗ** trên ảnh cả bo: recall 0,98 nhưng precision chỉ 0,25. Bo mẫu 08 luôn bị báo ở đúng 5 chân vuông. Bỏ riêng lớp này ra thì precision trung bình của 5 lớp còn lại là 0,97. Trên web có thể đặt bo chuẩn để bỏ qua các vị trí này.
+- Lỗi trong HRIPCB được ghép nhân tạo [17], nên kết quả trên bo mạch thật chụp ở điều kiện khác có thể thấp hơn.
+- Tập kiểm tra ảnh cả bo chỉ có hai mẫu bo.
+- Mô hình không nhận ra lỗi hàn, thiếu linh kiện hay sai linh kiện.
 - Đây là sản phẩm học tập, chưa phù hợp để nghiệm thu bo mạch.
 
-**Hướng phát triển:** huấn luyện mô hình lớn hơn trên GPU, thêm nhiều mẫu bo mạch, so sánh với Faster R-CNN và RT-DETR trên cùng tập test.
+**Hướng phát triển**
 
-## 👥 Nhóm thực hiện
+- Huấn luyện YOLOv8s ở 640 px trên GPU.
+- So sánh với Faster R-CNN [23], DETR [24] và RT-DETR [25] trên cùng tập kiểm tra.
+- Bổ sung DeepPCB [18] và ảnh bo mạch thật do nhóm tự chụp.
+- So trực tiếp với ảnh bo chuẩn, chẳng hạn bằng mạng tự mã hóa [20], để bắt những lỗi nằm ngoài 10 loại và bớt báo nhầm thiếu lỗ.
 
-**Nhóm 08**, lớp DHKHMT19A, Trường Đại học Công nghiệp TP.HCM (IUH)
+## 11. Nhóm thực hiện
+
+**Nhóm 08**, lớp DHKHMT19A, Trường Đại học Công nghiệp TP.HCM
 
 - Nguyễn Lê Nguyên Khánh
 - Huỳnh Quốc Anh
@@ -237,9 +422,56 @@ Ultralytics còn tự loại các ảnh có ID từ 6 đến 8, nên chỉ 1.034
 
 Giảng viên hướng dẫn: **TS. Đặng Thị Phúc**
 
-## 📚 Tài liệu tham khảo
+> [!NOTE]
+> [Notebook](Nhom08_KiemTraThuongKy01.ipynb) và [slide](Nhom08_KiemTraThuongKy01.pptx) của lần 1 được giữ nguyên để đối chiếu. Biểu đồ ở mục 6.1, 6.3, 6.7 của notebook đó và slide 17, 18 là kết quả tham khảo từ nhóm khác. Mọi hình và số liệu khác trong README này do mã nguồn trong repo tạo ra hoặc chụp từ trang web, trừ bảng ở mục 6.8 có ghi nguồn.
 
-1. J. Redmon et al., "You Only Look Once: Unified, Real-Time Object Detection", CVPR, 2016.
-2. Ultralytics, [YOLOv8 Documentation](https://docs.ultralytics.com).
-3. "A dataset for deep learning based detection of printed circuit board surface defect" (DsPCBSD+), [Scientific Data, 2024](https://doi.org/10.1038/s41597-024-03656-8).
-4. "A PCB Dataset for Defects Detection and Classification" (HRIPCB), [arXiv:1901.08204](https://arxiv.org/abs/1901.08204).
+Thư viện Ultralytics dùng giấy phép AGPL-3.0. Ai muốn dùng lại mô hình này cho sản phẩm thương mại cần xem điều khoản của Ultralytics và của từng bộ dữ liệu.
+
+## 12. Tài liệu tham khảo
+
+**Mô hình và huấn luyện**
+
+| | Tài liệu | Dùng ở đâu |
+|:---:|:---|:---|
+| [1] | J. Redmon, S. Divvala, R. Girshick, A. Farhadi. *You Only Look Once: Unified, Real-Time Object Detection*. CVPR 2016. [arXiv:1506.02640](https://arxiv.org/abs/1506.02640) | Ý tưởng phát hiện một giai đoạn, mục 4.1 |
+| [2] | G. Jocher, A. Chaurasia, J. Qiu. *Ultralytics YOLOv8*. 2023. [Mã nguồn](https://github.com/ultralytics/ultralytics), [tài liệu](https://docs.ultralytics.com) | Mô hình và thư viện huấn luyện |
+| [3] | T.-Y. Lin và cộng sự. *Microsoft COCO: Common Objects in Context*. ECCV 2014. [arXiv:1405.0312](https://arxiv.org/abs/1405.0312) | Trọng số khởi tạo, cách tính mAP@0.5:0.95 |
+| [4] | T.-Y. Lin và cộng sự. *Feature Pyramid Networks for Object Detection*. CVPR 2017. [arXiv:1612.03144](https://arxiv.org/abs/1612.03144) | Phần cổ của mô hình |
+| [5] | K. He, X. Zhang, S. Ren, J. Sun. *Deep Residual Learning for Image Recognition*. CVPR 2016. [arXiv:1512.03385](https://arxiv.org/abs/1512.03385) | Kết nối tắt trong mạng xương sống |
+| [6] | C. Feng và cộng sự. *TOOD: Task-aligned One-stage Object Detection*. ICCV 2021. [arXiv:2108.07755](https://arxiv.org/abs/2108.07755) | Cách gán mẫu dương khi huấn luyện |
+| [7] | X. Li và cộng sự. *Generalized Focal Loss*. NeurIPS 2020. [arXiv:2006.04388](https://arxiv.org/abs/2006.04388) | Distribution Focal Loss |
+| [8] | Z. Zheng và cộng sự. *Distance-IoU Loss: Faster and Better Learning for Bounding Box Regression*. AAAI 2020. [arXiv:1911.08287](https://arxiv.org/abs/1911.08287) | CIoU loss |
+| [9] | I. Loshchilov, F. Hutter. *Decoupled Weight Decay Regularization*. ICLR 2019. [arXiv:1711.05101](https://arxiv.org/abs/1711.05101) | Bộ tối ưu AdamW |
+| [10] | I. Loshchilov, F. Hutter. *SGDR: Stochastic Gradient Descent with Warm Restarts*. ICLR 2017. [arXiv:1608.03983](https://arxiv.org/abs/1608.03983) | Tốc độ học giảm theo cosine |
+| [11] | A. Bochkovskiy, C.-Y. Wang, H.-Y. M. Liao. *YOLOv4: Optimal Speed and Accuracy of Object Detection*. 2020. [arXiv:2004.10934](https://arxiv.org/abs/2004.10934) | Tăng cường mosaic |
+| [12] | J. Yosinski, J. Clune, Y. Bengio, H. Lipson. *How transferable are features in deep neural networks?* NeurIPS 2014. [arXiv:1411.1792](https://arxiv.org/abs/1411.1792) | Lý do học chuyển tiếp |
+| [13] | A. Buslaev và cộng sự. *Albumentations: Fast and Flexible Image Augmentations*. Information, 2020. [arXiv:1809.06839](https://arxiv.org/abs/1809.06839) | Tăng cường trong notebook lần 1 |
+
+**Suy luận trên vật thể nhỏ**
+
+| | Tài liệu | Dùng ở đâu |
+|:---:|:---|:---|
+| [14] | F. C. Akyon, S. O. Altinuc, A. Temizel. *Slicing Aided Hyper Inference and Fine-tuning for Small Object Detection*. ICIP 2022. [arXiv:2202.06934](https://arxiv.org/abs/2202.06934) | Cắt ô chồng nhau, mục 4.2 |
+| [15] | R. Solovyev, W. Wang, T. Gabruseva. *Weighted boxes fusion: Ensembling boxes from different object detection models*. Image and Vision Computing, 2021. [arXiv:1910.13302](https://arxiv.org/abs/1910.13302) | Gộp bốn hướng nhìn, mục 4.3 |
+
+**Dữ liệu và bài toán PCB**
+
+| | Tài liệu | Dùng ở đâu |
+|:---:|:---|:---|
+| [16] | S. Lv và cộng sự. *A dataset for deep learning based detection of printed circuit board surface defect*. Scientific Data 11, 2024. [doi:10.1038/s41597-024-03656-8](https://doi.org/10.1038/s41597-024-03656-8) | Bộ DsPCBSD+, số liệu ở mục 6.8 |
+| [17] | W. Huang, P. Wei. *A PCB Dataset for Defects Detection and Classification*. 2019. [arXiv:1901.08204](https://arxiv.org/abs/1901.08204) | Bộ HRIPCB |
+| [18] | S. Tang, F. He, X. Huang, J. Yang. *Online PCB Defect Detector On A New PCB Defect Dataset*. 2019. [arXiv:1902.06197](https://arxiv.org/abs/1902.06197) | Bộ DeepPCB, khảo sát ở lần 1 |
+| [19] | R. Ding, L. Dai, G. Li, H. Liu. *TDD-net: a tiny defect detection network for printed circuit boards*. CAAI Transactions on Intelligence Technology 4(2), 2019. [doi:10.1049/trit.2019.0019](https://doi.org/10.1049/trit.2019.0019) | Tham khảo về phát hiện lỗi rất nhỏ trên PCB |
+| [20] | J. Kim, J. Ko, H. Choi, H. Kim. *Printed Circuit Board Defect Detection Using Deep Learning via A Skip-Connected Convolutional Autoencoder*. Sensors 21(15), 2021. [doi:10.3390/s21154968](https://doi.org/10.3390/s21154968) | Hướng so với bo chuẩn, mục 10 |
+| [21] | S. Kapoor, A. Narayanan. *Leakage and the reproducibility crisis in machine-learning-based science*. Patterns 4(9), 2023. [doi:10.1016/j.patter.2023.100804](https://doi.org/10.1016/j.patter.2023.100804) | Cơ sở cho cách chia lại tập, mục 3.4 |
+| [22] | P. Wang và cộng sự. *Structure-Guided Mixed Masked Pretraining and Spatial Continuity Regularization for Printed Circuit Board Defect Detection*. 2026. [arXiv:2606.03508](https://arxiv.org/abs/2606.03508) | Số liệu so sánh ở mục 6.8 |
+
+**Các hướng tiếp cận khác**
+
+| | Tài liệu | Dùng ở đâu |
+|:---:|:---|:---|
+| [23] | S. Ren, K. He, R. Girshick, J. Sun. *Faster R-CNN: Towards Real-Time Object Detection with Region Proposal Networks*. NeurIPS 2015. [arXiv:1506.01497](https://arxiv.org/abs/1506.01497) | Hướng hai giai đoạn, khảo sát ở lần 1 |
+| [24] | N. Carion và cộng sự. *End-to-End Object Detection with Transformers*. ECCV 2020. [arXiv:2005.12872](https://arxiv.org/abs/2005.12872) | Hướng Transformer, khảo sát ở lần 1 |
+| [25] | Y. Zhao và cộng sự. *DETRs Beat YOLOs on Real-time Object Detection*. CVPR 2024. [arXiv:2304.08069](https://arxiv.org/abs/2304.08069) | Hướng phát triển, mục 10 |
+| [26] | Microsoft. *ONNX Runtime*. [onnxruntime.ai](https://onnxruntime.ai) | Chạy mô hình trong Python và trên web |
+| [27] | M. Wortsman và cộng sự. *Model soups: averaging weights of multiple fine-tuned models improves accuracy without increasing inference time*. ICML 2022. [arXiv:2203.05482](https://arxiv.org/abs/2203.05482) | Phương án trung bình trọng số, mục 5 |

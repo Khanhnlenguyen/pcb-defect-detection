@@ -76,3 +76,27 @@ def nms(boxes: np.ndarray, scores: np.ndarray, classes: np.ndarray, iou: float =
         overlap = iou_matrix(boxes[i : i + 1], boxes[rest])[0]
         order = rest[~(same & (overlap > iou))]
     return np.array(keep, dtype=int)
+
+
+def fuse_views(views: list[tuple[np.ndarray, np.ndarray, np.ndarray]], iou: float = 0.6):
+    """Hợp nhất dự đoán của nhiều bản lật cùng một ảnh (Weighted Boxes Fusion).
+
+    Tọa độ là trung bình có trọng số theo điểm; điểm là tổng điểm chia cho số bản,
+    nên lỗi chỉ thấy ở một bản sẽ bị hạ điểm.
+    """
+    n = len(views)
+    boxes, scores, classes = (np.concatenate([v[i] for v in views]) for i in range(3))
+    source = np.concatenate([np.full(len(v[1]), i) for i, v in enumerate(views)])
+    free, out = np.ones(len(scores), bool), []
+    for i in np.argsort(-scores, kind="stable"):
+        if not free[i]:
+            continue
+        group = free & (classes == classes[i])
+        group[group] = iou_matrix(boxes[i : i + 1], boxes[group])[0] > iou
+        group[i] = True
+        free &= ~group
+        best = [m[scores[m].argmax()] for k in range(n) if len(m := np.flatnonzero(group & (source == k)))]
+        w = scores[best]
+        out.append((*(boxes[best] * w[:, None]).sum(0) / w.sum(), w.sum() / n, classes[i]))
+    a = np.array(out, float).reshape(-1, 6)
+    return a[:, :4], a[:, 4], a[:, 5].astype(int)

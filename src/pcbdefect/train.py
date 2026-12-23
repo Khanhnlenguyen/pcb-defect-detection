@@ -1,6 +1,6 @@
 """Huấn luyện YOLOv8 trên bộ dữ liệu 10 lớp.
 
-    python -m pcbdefect.train --data data/pcb10/data.yaml --epochs 25
+    pcbdefect train --data data/pcb10/data.yaml --epochs 25
 """
 
 from __future__ import annotations
@@ -38,8 +38,8 @@ def enable_cpu_bf16() -> None:
     DetectionModel.loss = loss
 
 
-def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="pcbdefect train", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", default="data/pcb10/data.yaml")
     p.add_argument("--model", default="yolov8n.pt")
     p.add_argument("--epochs", type=int, default=25)
@@ -48,11 +48,11 @@ def main() -> None:
     p.add_argument("--lr0", type=float, default=0.001)
     p.add_argument("--close-mosaic", type=int, default=5)
     p.add_argument("--device", default=None, help="0 cho GPU đầu tiên, cpu cho CPU")
-    p.add_argument("--name", default="pcb10_yolov8n")
+    p.add_argument("--name", default="pcb10")
     p.add_argument("--cpu-bf16", action="store_true", help="tăng tốc trên CPU đời mới")
     p.add_argument("--cache", choices=["ram", "disk"], help="ram nhanh hơn nhưng cần vài GB bộ nhớ")
     p.add_argument("--resume", action="store_true")
-    a = p.parse_args()
+    a = p.parse_args(argv)
 
     from ultralytics import YOLO
 
@@ -70,6 +70,3 @@ def main() -> None:
         fliplr=0.5, flipud=0.5, mosaic=0.5, close_mosaic=a.close_mosaic, scale=0.3,
     )
 
-
-if __name__ == "__main__":
-    main()

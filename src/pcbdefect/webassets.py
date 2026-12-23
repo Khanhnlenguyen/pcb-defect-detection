@@ -1,15 +1,15 @@
 """Tạo ảnh mẫu, ảnh minh họa từng lớp và số liệu cho web/.
 
-    python -m pcbdefect.webassets --data data/pcb10
+    pcbdefect webassets --data data/pcb10
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import shutil
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from .boxes import parse_yolo, yolo_to_xyxy
@@ -22,6 +22,7 @@ EXAMPLES = {
     "conductor_scratch": "ds_S_11934593", "conductor_foreign_object": "ds_0378183",
     "base_foreign_object": "ds_0402620", "missing_hole": "hri_11_missing_hole",
 }
+MORE = 4  # số ví dụ thêm cho mỗi lớp
 # Ảnh test, chọn trước khi có mô hình để không lựa theo kết quả.
 SAMPLES = [
     ("board", "12_missing_hole_01", "Bo mạch, thiếu lỗ"),
@@ -36,42 +37,43 @@ SAMPLES = [
 ]
 
 
+def crop(data: Path, stem: str, row: np.ndarray, size: int) -> Image.Image:
+    """Ô vuông quanh một lỗi."""
+    im = Image.open(data / "train/images" / f"{stem}.jpg").convert("RGB")
+    _, x1, y1, x2, y2 = yolo_to_xyxy(row[None], *im.size)[0]
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    h = min(max(35, 0.95 * max(x2 - x1, y2 - y1)), cx, cy, im.width - cx, im.height - cy)
+    return im.crop((int(cx - h), int(cy - h), int(cx + h), int(cy + h))).resize((size, size), Image.BICUBIC)
+
+
 def main(data: Path, web: Path, metrics: Path) -> None:
-    (web / "classes").mkdir(parents=True, exist_ok=True)
-    (web / "samples").mkdir(exist_ok=True)
+    for folder in ("classes", "samples"):
+        (web / folder).mkdir(parents=True, exist_ok=True)
+
+    # Ứng viên: ảnh chỉ có một lỗi, lỗi đủ lớn và nằm gần giữa.
+    single: dict[str, list] = {c: [] for c in CLASSES}
+    for f in sorted((data / "train/labels").glob("*.txt")):
+        r = parse_yolo(f.read_text())
+        if len(r) == 1:
+            single[CLASSES[int(r[0, 0])]].append((float(np.abs(r[0, 1:3] - 0.5).sum()), f.stem, r[0]))
+    rng = np.random.default_rng(12)
     for name, prefix in EXAMPLES.items():
-        # Trong các ảnh khớp tên và chỉ có một lỗi, lấy ảnh có lỗi nằm gần giữa nhất.
-        found = []
-        for f in sorted((data / "train/images").glob(f"{prefix}*.jpg")):
-            r = parse_yolo((data / "train/labels" / f"{f.stem}.txt").read_text())
-            if len(r) == 1:
-                found.append((abs(r[0, 1] - 0.5) + abs(r[0, 2] - 0.5), f))
-        img = min(found)[1]
-        im = Image.open(img).convert("RGB")
-        rows = yolo_to_xyxy(parse_yolo((data / "train/labels" / f"{img.stem}.txt").read_text()), *im.size)
-        _, x1, y1, x2, y2 = next(r for r in rows if CLASSES[int(r[0])] == name)
-        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-        h = min(max(35, 0.95 * max(x2 - x1, y2 - y1)), cx, cy, im.width - cx, im.height - cy)
-        im.crop((int(cx - h), int(cy - h), int(cx + h), int(cy + h))).resize((208, 208), Image.BICUBIC).save(
-            web / "classes" / f"{name}.jpg", quality=88)
+        _, stem, row = min((s for s in single[name] if s[1].startswith(prefix)), key=lambda s: s[0])
+        crop(data, stem, row, 340).save(web / "classes" / f"{name}.jpg", quality=86)
+        near = [s for s in single[name] if s[0] < 0.4 and s[1] != stem and 0.07 < s[2][3:].max() < 0.4]
+        for n, i in enumerate(rng.choice(len(near), MORE, replace=False), 1):
+            crop(data, near[i][1], near[i][2], 180).save(web / "classes" / f"{name}-{n}.jpg", quality=86)
+
     items = []
     for kind, stem, title in SAMPLES:
-        root = data / ("hripcb_full" if kind == "board" else "test")
+        root = data / ("boards/test" if kind == "board" else "test")
         shutil.copyfile(root / "images" / f"{stem}.jpg", web / "samples" / f"{stem}.jpg")
         rows = yolo_to_xyxy(parse_yolo((root / "labels" / f"{stem}.txt").read_text()), 1, 1)
         items.append({"name": title, "file": f"{stem}.jpg", "truth": [[int(r[0]), *(round(float(v), 4) for v in r[1:])] for r in rows]})
     (web / "samples.json").write_text(json.dumps(items, ensure_ascii=False, indent=1))
+
     if metrics.exists():
         m = json.loads(metrics.read_text())
         for part in m.values():
-            part.pop("confusion", None)
-        (web / "metrics.json").write_text(json.dumps(m, indent=1))
-
-
-if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--data", type=Path, default=Path("data/pcb10"))
-    p.add_argument("--web", type=Path, default=Path("web"))
-    p.add_argument("--metrics", type=Path, default=Path("docs/metrics.json"))
-    a = p.parse_args()
-    main(a.data, a.web, a.metrics)
+            part.pop("pr", None)
+        (web / "metrics.json").write_text(json.dumps(m, separators=(",", ":")))

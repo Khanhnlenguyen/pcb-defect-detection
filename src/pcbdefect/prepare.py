@@ -7,12 +7,11 @@
 - HRIPCB bản Roboflow có bản sao bị xoay nhưng nhãn không xoay theo: tự phát hiện và bỏ.
 - Ảnh HRIPCB (640x640, cả bo) được cắt ô 226x226 cho cùng tỉ lệ với DsPCBSD+.
 
-    python -m pcbdefect.prepare --raw . --out data/pcb10
+    pcbdefect prepare --raw . --out data/pcb10
 """
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import re
@@ -25,8 +24,8 @@ from PIL import Image
 
 from .boxes import crop_labels, format_yolo, parse_yolo, tile_starts, yolo_to_xyxy
 from .classes import CLASSES, DSPCBSD_TO_UNIFIED, HRIPCB_TO_UNIFIED
+from .infer import TILE
 
-TILE = 226
 VAL_BOARDS = {"06"}
 TEST_BOARDS = {"08", "12"}
 
@@ -117,7 +116,7 @@ def prepare(raw: Path, out: Path, seed: int = 0, board_crops: int = 6) -> dict:
         add("val" if is_val(img.stem) else "train", f"ds_{img.stem}", remap(rows, DSPCBSD_TO_UNIFIED), img)
 
     seen = set()
-    full = out / "hripcb_full"
+    full = out / "boards"  # ảnh cả bo, dùng để đánh giá cửa sổ trượt
     boards = sorted((raw / "HRIPCB").glob("*/images/*.jpg"))
     upright = upright_images(boards)
     for img in (p for p in boards if p in upright):
@@ -145,11 +144,10 @@ def prepare(raw: Path, out: Path, seed: int = 0, board_crops: int = 6) -> dict:
                     lab = crop_labels(px, x0, y0, TILE)
                     if len(lab):
                         add(split, f"hri_{stem}_{x0}_{y0}", lab, im.crop((x0, y0, x0 + TILE, y0 + TILE)))
-            if split == "test":
-                for kind in ("images", "labels"):
-                    (full / kind).mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(img, full / "images" / f"{stem}.jpg")
-                (full / "labels" / f"{stem}.txt").write_text(format_yolo(rows))
+            for kind in ("images", "labels"):
+                (full / split / kind).mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(img, full / split / "images" / f"{stem}.jpg")
+            (full / split / "labels" / f"{stem}.txt").write_text(format_yolo(rows))
 
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(CLASSES))
     (out / "data.yaml").write_text(
@@ -167,10 +165,3 @@ def prepare(raw: Path, out: Path, seed: int = 0, board_crops: int = 6) -> dict:
     return stats
 
 
-if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--raw", type=Path, default=Path("."), help="thư mục chứa DSPCBSD/ và HRIPCB/")
-    p.add_argument("--out", type=Path, default=Path("data/pcb10"))
-    p.add_argument("--board-crops", type=int, default=6, help="số ô cắt quanh lỗi trên mỗi ảnh train HRIPCB")
-    a = p.parse_args()
-    print(json.dumps(prepare(a.raw, a.out, board_crops=a.board_crops), indent=2, ensure_ascii=False))

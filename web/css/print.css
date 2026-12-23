@@ -1,0 +1,13 @@
+@page { size: A4; margin: 14mm; }
+body { background: #fff; color: #000; font-size: 10.5pt; }
+body > *:not(#paper) { display: none !important; }
+#paper { display: block; }
+#paper h1 { font-size: 20pt; margin: 0 0 2mm; } #paper h2 { font-size: 13pt; margin: 6mm 0 2mm; }
+#paper .stamp { float: right; border: 1.2mm solid; padding: 2mm 5mm; font: 600 19pt "Chakra Petch", sans-serif; }
+#paper .stamp.fail { color: #b92615; } #paper .stamp.review { color: #8a5a00; } #paper .stamp.pass { color: #0f6b38; }
+#paper dl { display: grid; grid-template-columns: 34mm 1fr; gap: 1mm 4mm; margin: 3mm 0; } #paper dt { color: #444; } #paper dd { margin: 0; }
+#paper img.photo { max-height: 112mm; max-width: 100%; margin: 3mm auto; }
+#paper table { font-size: 9.5pt; } #paper td, #paper th { padding: 1.4mm 3mm 1.4mm 0; border-bottom: .2mm solid #999; color: #000; } #paper td img { width: 13mm; height: 13mm; }
+#paper tr, #paper img { break-inside: avoid; }
+#paper .sign { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10mm; text-align: center; height: 28mm; }
+#paper .foot { max-width: none; font-size: 8.5pt; color: #444; margin-top: 4mm; }

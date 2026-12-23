@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from .boxes import iou_matrix
@@ -35,10 +37,16 @@ def average_precision(hit: np.ndarray, score: np.ndarray, n_truth: int) -> float
     return float(np.mean([precision[i] if i < len(precision) else 0.0 for i in idx]))
 
 
+CONF_GRID = np.round(np.arange(0.05, 0.96, 0.025), 3)
+
+
 def evaluate(samples: list[tuple[np.ndarray, np.ndarray]], n_classes: int, conf: float = 0.25) -> dict:
-    """samples: danh sách (pred, truth); pred = x1,y1,x2,y2,score,class; truth = x1,y1,x2,y2,class."""
+    """samples: danh sách (pred, truth); pred = x1,y1,x2,y2,score,class; truth = x1,y1,x2,y2,class.
+
+    Trả về chỉ số từng lớp, đường precision/recall theo ngưỡng (trung bình lớp) và đường PR từng lớp.
+    """
     thresholds = np.arange(0.5, 0.96, 0.05)
-    rows = []
+    rows, curves, pr = [], [], {}
     for c in range(n_classes):
         hits, scores, n = [[] for _ in thresholds], [], 0
         for pred, truth in samples:
@@ -49,15 +57,36 @@ def evaluate(samples: list[tuple[np.ndarray, np.ndarray]], n_classes: int, conf:
             scores.append(p[:, 4])
             for k, thr in enumerate(thresholds):
                 hits[k].append(match(p, t, thr))
-        s = np.concatenate(scores)
+        s, h50 = np.concatenate(scores), np.concatenate(hits[0])
         ap = [average_precision(np.concatenate(h), s, n) for h in hits]
-        at = np.concatenate(hits[0]) & (s >= conf)
-        tp, used = int(at.sum()), int((s >= conf).sum())
-        rows.append({
-            "n": n, "ap50": ap[0], "ap50_95": float(np.mean(ap)),
-            "precision": tp / used if used else float("nan"), "recall": tp / n if n else float("nan"),
-        })
-    return {"classes": rows}
+
+        def at(level: float) -> tuple[float, float]:
+            used = s >= level
+            tp = int((h50 & used).sum())
+            return (tp / used.sum() if used.any() else float("nan"), tp / n if n else float("nan"))
+
+        p, r = at(conf)
+        rows.append({"n": n, "ap50": ap[0], "ap50_95": float(np.mean(ap)), "precision": p, "recall": r})
+        if n:
+            curves.append([at(v) for v in CONF_GRID])
+            pr[c] = pr_curve(h50, s, n)
+    curve = np.array(curves, float).reshape(-1, len(CONF_GRID), 2)
+    with np.errstate(invalid="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # ngưỡng cao có thể không còn dự đoán nào
+        precision, recall = np.nanmean(curve, 0).T
+        f1 = 2 * precision * recall / np.maximum(precision + recall, 1e-9)
+    return {"classes": rows, "curve": {"conf": CONF_GRID, "precision": precision, "recall": recall, "f1": f1}, "pr": pr}
+
+
+def pr_curve(hit: np.ndarray, score: np.ndarray, n_truth: int, points: int = 51) -> np.ndarray:
+    """Precision (đã nội suy) tại các mức recall cách đều từ 0 đến 1."""
+    if not len(hit):
+        return np.zeros(points)
+    tp = np.cumsum(hit[np.argsort(-score, kind="stable")])
+    recall, precision = tp / n_truth, tp / np.arange(1, len(tp) + 1)
+    precision = np.maximum.accumulate(precision[::-1])[::-1]
+    idx = np.searchsorted(recall, np.linspace(0, 1, points), side="left")
+    return np.array([precision[i] if i < len(precision) else 0.0 for i in idx])
 
 
 def confusion(samples, n_classes: int, conf: float = 0.25, iou_thr: float = 0.5) -> np.ndarray:

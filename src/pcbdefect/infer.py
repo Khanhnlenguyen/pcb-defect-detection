@@ -2,27 +2,33 @@
 
 Mô hình học trên ô 226x226. Ảnh cận cảnh được đưa thẳng vào mô hình; ảnh cả bo
 mạch được đưa về 640x640 rồi quét bằng cửa sổ trượt và gộp kết quả bằng NMS.
+Chế độ quét kỹ chạy mỗi ô 4 lần (gốc, lật ngang, lật dọc, lật cả hai) rồi hợp nhất.
 
-    python -m pcbdefect.infer anh.jpg --out ket_qua.jpg
+    pcbdefect detect anh.jpg --out ket_qua.jpg
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from .boxes import nms, tile_starts
+from .boxes import fuse_views, nms, tile_starts
 from .classes import CLASSES
-from .prepare import TILE
 
-INPUT = 320
+TILE = 226
 BOARD = 640
 PATCH_MAX = 320
-DEFAULT_MODEL = Path(__file__).resolve().parents[2] / "web" / "model" / "pcb10_yolov8n.onnx"
+MODEL_DIR = Path(__file__).resolve().parents[2] / "web" / "model"
+DEFAULT_MODEL = MODEL_DIR / "pcb10.onnx"
+
+
+def default_conf(mode: str, model: str | Path = DEFAULT_MODEL) -> float:
+    """Ngưỡng tin cậy chọn trên tập validation, lưu cạnh mô hình."""
+    config = Path(model).with_name("config.json")
+    return json.loads(config.read_text())["conf"][mode] if config.exists() else 0.25
 
 
 def decode(raw: np.ndarray, conf: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -35,42 +41,63 @@ def decode(raw: np.ndarray, conf: float) -> tuple[np.ndarray, np.ndarray, np.nda
 
 
 class Detector:
-    def __init__(self, model: str | Path = DEFAULT_MODEL):
+    def __init__(self, model: str | Path = DEFAULT_MODEL, threads: int = 0):
         import onnxruntime as ort
 
-        self.session = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
-        self.name = self.session.get_inputs()[0].name
-        side = self.session.get_inputs()[0].shape[-1]
-        self.side = side if isinstance(side, int) else INPUT
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = threads
+        self.model = Path(model)
+        self.session = ort.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
+        meta = self.session.get_inputs()[0]
+        self.name, self.side = meta.name, int(meta.shape[-1])
 
-    def _run(self, tile: Image.Image) -> np.ndarray:
-        if tile.size != (self.side, self.side):
-            tile = tile.resize((self.side, self.side), Image.BILINEAR)
-        x = np.asarray(tile, np.float32).transpose(2, 0, 1)[None] / 255
-        return self.session.run(None, {self.name: x})[0][0]
+    def _tile(self, tile: Image.Image, conf: float, thorough: bool):
+        """Dự đoán một ô, tọa độ theo pixel đầu vào của mô hình."""
+        x = np.asarray(tile.resize((self.side, self.side), Image.BILINEAR), np.float32).transpose(2, 0, 1)[None] / 255
+        views = []
+        for flip_x, flip_y in ((0, 0), (1, 0), (0, 1), (1, 1)) if thorough else ((0, 0),):
+            v = x[:, :, :: -1 if flip_y else 1, :: -1 if flip_x else 1]
+            raw = self.session.run(None, {self.name: np.ascontiguousarray(v)})[0][0].copy()
+            if flip_x:
+                raw[0] = self.side - raw[0]
+            if flip_y:
+                raw[1] = self.side - raw[1]
+            views.append(decode(raw, conf))
+        return fuse_views(views) if thorough else views[0]
 
-    def __call__(self, image: Image.Image, conf: float = 0.25, iou: float = 0.45, mode: str = "auto") -> list[dict]:
-        """mode: 'patch' (ảnh cận cảnh), 'board' (cả bo mạch) hoặc 'auto'."""
+    def __call__(
+        self,
+        image: Image.Image,
+        conf: float | None = None,
+        iou: float = 0.45,
+        mode: str = "auto",
+        thorough: bool = True,
+    ) -> list[dict]:
+        """mode: 'closeup' (ảnh cận cảnh), 'board' (cả bo mạch) hoặc 'auto'."""
         image = image.convert("RGB")
         W, H = image.size
         if mode == "auto":
-            mode = "patch" if max(W, H) <= PATCH_MAX else "board"
-        if mode == "patch":
+            mode = "closeup" if max(W, H) <= PATCH_MAX else "board"
+        if conf is None:
+            conf = default_conf(mode, self.model)
+        if mode == "closeup":
             tiles, work, size = [(0, 0)], image.resize((self.side, self.side), Image.BILINEAR), self.side
         else:
             work, size = image.resize((BOARD, BOARD), Image.BILINEAR), TILE
             starts = tile_starts(BOARD, TILE)
             tiles = [(x, y) for y in starts for x in starts]
-        sx, sy = W / work.width, H / work.height
+        # Khi quét kỹ, điểm được chia đều cho 4 bản nên phải lấy ứng viên ở ngưỡng thấp hơn.
+        floor = conf / 4 if thorough else conf
         found = [np.zeros((0, 4))], [np.zeros(0)], [np.zeros(0, int)]
         for x0, y0 in tiles:
-            b, s, c = decode(self._run(work.crop((x0, y0, x0 + size, y0 + size))), conf)
-            b = b * size / self.side + [x0, y0, x0, y0]
-            for acc, v in zip(found, (b, s, c)):
+            b, s, c = self._tile(work.crop((x0, y0, x0 + size, y0 + size)), floor, thorough)
+            for acc, v in zip(found, (b * size / self.side + [x0, y0, x0, y0], s, c)):
                 acc.append(v)
         b, s, c = (np.concatenate(v) for v in found)
+        b, s, c = b[s >= conf], s[s >= conf], c[s >= conf]
         k = nms(b, s, c, iou)
-        b = np.clip(b[k] * [sx, sy, sx, sy], 0, [W, H, W, H])
+        scale = [W / work.width, H / work.height] * 2
+        b = np.clip(b[k] * scale, 0, [W, H, W, H])
         return [
             {"class_id": int(ci), "class": CLASSES[ci], "score": round(float(si), 4), "box": [round(float(v), 1) for v in bi]}
             for bi, si, ci in zip(b, s[k], c[k])
@@ -86,18 +113,3 @@ def draw(image: Image.Image, detections: list[dict]) -> Image.Image:
         d.rectangle([x1, y1, x2, y2], outline="#ffd400", width=lw)
         d.text((x1, max(0, y1 - 11)), f"{det['class']} {det['score']:.2f}", fill="#ffd400")
     return out
-
-
-if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("image", type=Path)
-    p.add_argument("--model", type=Path, default=DEFAULT_MODEL)
-    p.add_argument("--conf", type=float, default=0.25)
-    p.add_argument("--mode", choices=["auto", "patch", "board"], default="auto")
-    p.add_argument("--out", type=Path, help="lưu ảnh đã vẽ kết quả")
-    a = p.parse_args()
-    im = Image.open(a.image)
-    dets = Detector(a.model)(im, conf=a.conf, mode=a.mode)
-    print(json.dumps(dets, indent=2, ensure_ascii=False))
-    if a.out:
-        draw(im, dets).save(a.out)

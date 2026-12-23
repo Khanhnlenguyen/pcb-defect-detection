@@ -1,0 +1,12 @@
+{
+ "name": "YOLOv8n",
+ "input": 416,
+ "conf": {
+  "closeup": 0.25,
+  "board": 0.475
+ },
+ "conf_fast": {
+  "closeup": 0.225,
+  "board": 0.5
+ }
+}

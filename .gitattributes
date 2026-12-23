@@ -1,5 +1,8 @@
+* text=auto
+*.bat text eol=crlf
+*.onnx binary
+*.pt binary
+*.wasm binary
+*.pptx binary
 web/vendor/** linguist-vendored
 *.ipynb linguist-documentation
-*.onnx binary
-*.wasm binary
-*.pt binary

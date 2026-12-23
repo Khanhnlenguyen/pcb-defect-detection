@@ -1,11 +1,10 @@
 import numpy as np
 import pytest
-
-from pcbdefect.boxes import crop_labels, nms, parse_yolo, tile_starts, yolo_to_xyxy
-from pcbdefect.classes import CLASSES, CLASSES_VI, DSPCBSD_TO_UNIFIED, HRIPCB_TO_UNIFIED
-from pcbdefect.metrics import average_precision, confusion, evaluate
 from PIL import Image
 
+from pcbdefect.boxes import crop_labels, fuse_views, nms, parse_yolo, tile_starts, yolo_to_xyxy
+from pcbdefect.classes import CLASSES, CLASSES_VI, DSPCBSD_TO_UNIFIED, HRIPCB_TO_UNIFIED
+from pcbdefect.metrics import average_precision, confusion, evaluate
 from pcbdefect.prepare import board_split, is_val, rot90, source_stem, upright_images
 
 
@@ -104,3 +103,23 @@ def test_rotated_board_copies_are_dropped(tmp_path):
             Image.fromarray(a).rotate(angle, fillcolor=128).save(p)
             paths.append(p)
     assert upright_images(paths) == {p for p in paths if p.stem.endswith("_0")}
+
+
+def test_fuse_views_averages_boxes_and_lowers_lonely_scores():
+    box = lambda x: np.array([[x, 0, x + 10, 10]], float)
+    one, none = np.array([0.8]), (np.zeros((0, 4)), np.zeros(0), np.zeros(0, int))
+    _, s, _ = fuse_views([(box(0), one, np.array([2]))] * 4)
+    assert s == pytest.approx([0.8])
+    _, s, _ = fuse_views([(box(0), one, np.array([2])), none, none, none])
+    assert s == pytest.approx([0.2])
+    b, s, _ = fuse_views([(box(0), np.array([0.6]), np.array([2])), (box(2), np.array([0.2]), np.array([2]))])
+    assert b[0, 0] == pytest.approx(0.5) and s == pytest.approx([0.4])
+
+
+def test_threshold_curve_trades_precision_for_recall():
+    truth = np.array([[0, 0, 10, 10, 0], [50, 50, 60, 60, 0]], float)
+    pred = np.array([[0, 0, 10, 10, 0.9, 0], [50, 50, 60, 60, 0.4, 0], [80, 80, 90, 90, 0.3, 0]], float)
+    c = evaluate([(pred, truth)], 1)["curve"]
+    low, high = np.abs(c["conf"] - 0.2).argmin(), np.abs(c["conf"] - 0.6).argmin()
+    assert (c["precision"][low], c["recall"][low]) == pytest.approx((2 / 3, 1))
+    assert (c["precision"][high], c["recall"][high]) == pytest.approx((1, 0.5))
