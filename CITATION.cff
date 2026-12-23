@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+title: "Nhận dạng lỗi trong ảnh PCB"
+message: "Nếu dùng mã nguồn hoặc mô hình của dự án, vui lòng trích dẫn như sau."
+type: software
+authors:
+  - family-names: "Nguyễn"
+    given-names: "Lê Nguyên Khánh"
+  - family-names: "Huỳnh"
+    given-names: "Quốc Anh"
+  - family-names: "Trần"
+    given-names: "Quang Hưng"
+version: "3.0.0"
+date-released: "2026-12-24"
+repository-code: "https://github.com/Khanhnlenguyen/pcb-defect-detection"
+url: "https://pcb-defect-detection.netlify.app"
