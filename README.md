@@ -126,17 +126,10 @@ Bản trực tuyến chạy trên Netlify, cấu hình trong [`netlify.toml`](ne
 
 ## 🧠 Phương pháp
 
-```mermaid
-flowchart LR
-    A[DsPCBSD+<br/>9 lớp] --> C[Thống nhất<br/>10 lớp]
-    B[HRIPCB<br/>6 lớp] --> C
-    C --> D[Loại ảnh trùng<br/>chia theo ảnh gốc và bo]
-    D --> E[Cắt ô 226×226]
-    E --> F[Huấn luyện<br/>YOLOv8n]
-    F --> G[Xuất ONNX]
-    G --> H[Đánh giá<br/>trên tập test]
-    G --> I[Web demo]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/pcb-pipeline-dark.svg">
+  <img src="docs/pcb-pipeline.svg" alt="Hai bộ dữ liệu được thống nhất về 10 lớp, loại ảnh trùng, cắt ô, huấn luyện YOLOv8n, xuất ONNX, đánh giá và đưa lên web" width="100%">
+</picture>
 
 1. **Đưa hai bộ về cùng tỉ lệ.** Ảnh HRIPCB chụp cả bo nên được cắt thành ô 226×226, đúng cỡ ảnh DsPCBSD+. Nhờ vậy một mô hình học được cả hai.
 2. **Huấn luyện ba giai đoạn** từ trọng số `yolov8n.pt`: 16 epoch ở 256 px, 7 epoch ở 320 px, rồi 8 epoch ở 320 px. Hai giai đoạn đầu chạy trước khi phát hiện nhãn HRIPCB bị lệch; giai đoạn cuối học lại trên nhãn đã sửa. Tăng cường bằng lật hai trục, xoay 90°, mosaic, đổi tỉ lệ và màu.
