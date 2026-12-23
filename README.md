@@ -11,7 +11,7 @@
 
 Đồ án môn Học sâu · Nhóm 08 · DHKHMT19A · IUH
 
-[Kết quả](#-kết-quả) · [Web demo](#-web-demo) · [Dữ liệu](#-dữ-liệu) · [Chạy lại](#-chạy-lại) · [Báo cáo lần 1](#-báo-cáo-lần-1-và-các-lỗi-dữ-liệu-đã-sửa)
+[**Dùng thử web**](https://pcb-defect-detection.netlify.app) · [Kết quả](#-kết-quả) · [Dữ liệu](#-dữ-liệu) · [Chạy lại](#-chạy-lại) · [Báo cáo lần 1](#-báo-cáo-lần-1-và-các-lỗi-dữ-liệu-đã-sửa)
 
 <img src="docs/web_demo.png" alt="Web demo đang nhận dạng lỗi trên ảnh bo mạch" width="100%">
 
@@ -69,6 +69,8 @@ Hai bo mạch test không xuất hiện trong tập train. Mô hình tìm đư�
 
 ## 🌐 Web demo
 
+**Dùng thử: [pcb-defect-detection.netlify.app](https://pcb-defect-detection.netlify.app)**
+
 Mã nguồn nằm trong [`web/`](web/), là trang tĩnh thuần HTML và JavaScript. Người dùng có thể:
 
 - chọn ảnh mẫu, tải lên, kéo thả hoặc dán ảnh;
@@ -83,7 +85,7 @@ python -m http.server 8000 --directory web
 # mở http://localhost:8000
 ```
 
-Trang được triển khai bằng Netlify theo cấu hình trong [`netlify.toml`](netlify.toml): mỗi lần đẩy thay đổi trong `web/` lên nhánh `main`, trang tự cập nhật.
+Bản trực tuyến chạy trên Netlify, cấu hình trong [`netlify.toml`](netlify.toml). Để trang tự cập nhật sau mỗi lần push, vào Netlify và nối dự án với repo này.
 
 ## 💾 Dữ liệu
 
