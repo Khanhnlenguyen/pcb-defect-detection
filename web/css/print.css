@@ -11,3 +11,4 @@ body > *:not(#paper) { display: none !important; }
 #paper tr, #paper img { break-inside: avoid; }
 #paper .sign { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10mm; text-align: center; height: 28mm; }
 #paper .foot { max-width: none; font-size: 8.5pt; color: #444; margin-top: 4mm; }
+:root { color-scheme: light !important; }

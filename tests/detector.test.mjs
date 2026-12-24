@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { tally } from '../web/js/score.js';
 import { decode, detect, fuse, iou, layout, nms, sample, tileStarts } from '../web/js/detector.js';
 
 const near = (a, b, eps = 1e-4) => assert.ok(Math.abs(a - b) < eps, `${a} khác ${b}`);
@@ -55,4 +56,24 @@ test('detect: tọa độ được đưa về đúng chỗ sau khi lật', async
   assert.equal(rest.length, 0);
   near(hit.score, 0.9);
   [20 / 32, 4 / 32, 28 / 32, 10 / 32].forEach((v, i) => near(hit.box[i], v));
+});
+
+test('detect báo cho giao diện các lỗi vừa thấy ở ô trước', async () => {
+  const side = 32, px = new Uint8ClampedArray(640 * 640 * 4), seen = [];
+  const run = async () => ({ data: Float32Array.from([16, 16, 8, 8, 0.9]), dims: [1, 5, 1] });
+  await detect(run, { pixels: px, width: 640, height: 640, mode: 'board', side, thorough: false }, (i, n, tile, hits) => seen.push([i, n, tile.length, hits.length]));
+  assert.equal(seen.length, 16);
+  assert.deepEqual(seen[0], [0, 16, 4, 0]);
+  assert.deepEqual(seen[5], [5, 16, 4, 1]);
+});
+test('thử mắt: đúng được cộng, nhầm bị trừ, chỉ lại lỗi cũ không tính', () => {
+  const truth = [[0.1, 0.1, 0.2, 0.2], [0.5, 0.5, 0.6, 0.6]];
+  const r = tally([[0.15, 0.15], [0.16, 0.14], [0.9, 0.9], [0.62, 0.55]], truth, 0.03);
+  assert.deepEqual(r.match, [0, null, -1, 1]);
+  assert.deepEqual([r.hit, r.wrong, r.missed, r.points], [2, 1, 0, 1]);
+  assert.equal(tally([[0.9, 0.9], [0.8, 0.1]], truth, 0.03).points, 0);
+});
+test('thử mắt: hai lỗi sát nhau, chỉ hai lần thì tính hai lỗi', () => {
+  const truth = [[0.1, 0.1, 0.2, 0.2], [0.18, 0.1, 0.28, 0.2]];
+  assert.equal(tally([[0.19, 0.15], [0.19, 0.15]], truth, 0.03).hit, 2);
 });

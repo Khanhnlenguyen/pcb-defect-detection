@@ -22,7 +22,7 @@ function curve() {
   // Tên đường ở mép phải, giãn ra nếu quá sát nhau
   const labels = SERIES.map(([k, name]) => ({ name, v: y(c[k].findLast(v => v != null) ?? 0) })).sort((a, b) => a.v - b.v);
   labels.forEach((l, i) => { l.v = Math.max(l.v, i ? labels[i - 1].v + 17 : T + 8); });
-  const over = labels.at(-1).v - (H - B); if (over > 0) labels.forEach(l => { l.v -= over; });
+  for (let i = labels.length - 1, floor = H - B; i >= 0; i--) { labels[i].v = Math.min(labels[i].v, floor); floor = labels[i].v - 17; }
   svg.append(...labels.map(l => s('text', { ...text, x: W - R + 8, y: l.v + 4, fill: 'var(--ink)' }, l.name)));
   $('mConfOut').textContent = pct(c.conf[at]);
   $('mTrade').textContent = `Ở ngưỡng ${pct(c.conf[at])}, mô hình tìm được ${pct(c.recall[at])} số lỗi và ${pct(c.precision[at] ?? 0)} cảnh báo là đúng, tính trung bình theo loại lỗi.`;
@@ -54,6 +54,24 @@ function paint() {
   Object.assign($('mConf'), { min: 0, max: conf.length - 1, step: 1, value: at });
   document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.set === key));
   curve(); matrix();
+}
+
+// Điểm tăng qua từng bước cải tiến, đo trên cùng một tập kiểm tra.
+export function history(steps) {
+  const svg = $('mSteps'), draw = () => {
+    const W = svg.clientWidth, H = svg.clientHeight, L = 8, R = 118, T = 26, B = 58;
+    if (!W) return;
+    const v = steps.flatMap(x => [x.closeup, x.board]), lo = Math.min(...v) - 0.02, hi = Math.max(...v) + 0.01, x = i => L + 20 + i / (steps.length - 1) * (W - L - R - 20), y = n => T + (hi - n) / (hi - lo) * (H - T - B);
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.replaceChildren(...steps.map((_, i) => s('line', { x1: x(i), x2: x(i), y1: T - 8, y2: H - B + 8, stroke: 'var(--line)' })),
+      ...[['board', 'Ảnh cả bo', '--gold-ink'], ['closeup', 'Ảnh cận cảnh', '--pass']].flatMap(([k, name, color]) => [
+        s('path', { class: 'grow', pathLength: 1, d: steps.map((p, i) => `${i ? 'L' : 'M'}${x(i)} ${y(p[k])}`).join(''), fill: 'none', stroke: `var(${color})`, 'stroke-width': 3 }),
+        ...steps.flatMap((p, i) => [s('circle', { cx: x(i), cy: y(p[k]), r: 6, fill: `var(${color})`, stroke: 'var(--tint)', 'stroke-width': 2 }), s('text', { x: x(i), y: y(p[k]) - 13, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 600, fill: 'var(--ink)' }, vn(p[k]))]),
+        s('text', { x: x(steps.length - 1) + 14, y: y(steps.at(-1)[k]) + 5, 'font-size': 14, fill: 'var(--ink)' }, name)]),
+      ...steps.flatMap((p, i) => p.short.map((t, r) => s('text', { x: x(i), y: H - B + 28 + r * 17, 'text-anchor': i ? 'middle' : 'start', dx: i ? 0 : -20, 'font-size': 13, fill: 'var(--soft)' }, t))));
+  };
+  const observer = new ResizeObserver(draw);
+  observer.observe(svg);
 }
 
 export function start(data) {

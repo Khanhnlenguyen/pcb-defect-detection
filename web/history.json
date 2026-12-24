@@ -1,0 +1,47 @@
+[
+ {
+  "name": "Giai đoạn 1: 16 epoch ở 256 px",
+  "closeup": 0.7254,
+  "board": 0.7938,
+  "short": [
+   "Bước 1",
+   "256 px"
+  ]
+ },
+ {
+  "name": "Giai đoạn 2: thêm 7 epoch ở 320 px",
+  "closeup": 0.7507,
+  "board": 0.8809,
+  "short": [
+   "Bước 2",
+   "320 px"
+  ]
+ },
+ {
+  "name": "Giai đoạn 3: sửa nhãn, 8 epoch ở 320 px",
+  "closeup": 0.7561,
+  "board": 0.9254,
+  "short": [
+   "Bước 3",
+   "sửa nhãn"
+  ]
+ },
+ {
+  "name": "Giai đoạn 4: thêm 6 epoch ở 416 px",
+  "closeup": 0.7633,
+  "board": 0.9302,
+  "short": [
+   "Bước 4",
+   "416 px"
+  ]
+ },
+ {
+  "name": "Thêm quét kỹ (4 hướng nhìn)",
+  "closeup": 0.7981,
+  "board": 0.956,
+  "short": [
+   "Bước 5",
+   "quét kỹ"
+  ]
+ }
+]

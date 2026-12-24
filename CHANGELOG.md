@@ -1,5 +1,22 @@
 # Nhật ký thay đổi
 
+## 3.1.0 (24/12/2026)
+
+Mô hình và số liệu giữ nguyên như bản 3.0.0. Bản này chỉ thay đổi ứng dụng web và tài liệu.
+
+**Ứng dụng web**
+- Thử mắt: người chơi và mô hình cùng tìm lỗi trên sáu ảnh, chấm theo cùng một luật.
+- Xem 3D: bo mạch dựng đứng, mỗi lỗi là một cột cao theo độ tin cậy.
+- Trình chiếu: tự chạy qua các ảnh mẫu và phóng tới từng lỗi.
+- Khung quét chạy theo từng ô, lỗi hiện ra ngay khi tìm thấy. Thêm kính lúp.
+- Trang Mô hình có thêm biểu đồ mAP qua từng giai đoạn.
+- Nút đổi giao diện sáng tối, âm báo tùy chọn, bảng phím tắt.
+- Hiệu ứng tắt khi máy đặt chế độ giảm chuyển động.
+- Chừa chỗ cho huy hiệu của Netlify để không che nút.
+
+**Tài liệu**
+- Thêm `CITATION.cff`, hình mới trong README và slide.
+
 ## 3.0.0 (24/12/2026)
 
 **Mô hình**

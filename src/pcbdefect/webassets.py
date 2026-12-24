@@ -36,6 +36,18 @@ SAMPLES = [
     ("board", "12_open_circuit_05", "Bo mạch, đứt mạch"),
 ]
 
+# Ảnh test cho phần "Thử mắt": chọn theo nhãn thật (1 đến 4 lỗi, nhìn thấy được), không xem kết quả mô hình.
+GAME = {
+    "closeup": ["ds_0431476", "ds_S_10310548", "ds_S_12156590", "ds_0374393", "ds_E_003686", "ds_S_11463431",
+                "ds_Y_004854", "ds_S_12179454", "ds_S_11833595", "ds_S_11080333", "ds_S_11342469", "ds_S_11462986"],
+    "board": ["12_mouse_bite_04", "12_spurious_copper_06", "12_short_03", "08_spur_05"],
+}
+
+
+def truth(root: Path, stem: str) -> list:
+    rows = yolo_to_xyxy(parse_yolo((root / "labels" / f"{stem}.txt").read_text()), 1, 1)
+    return [[int(r[0]), *(round(float(v), 4) for v in r[1:])] for r in rows]
+
 
 def crop(data: Path, stem: str, row: np.ndarray, size: int) -> Image.Image:
     """Ô vuông quanh một lỗi."""
@@ -47,7 +59,7 @@ def crop(data: Path, stem: str, row: np.ndarray, size: int) -> Image.Image:
 
 
 def main(data: Path, web: Path, metrics: Path) -> None:
-    for folder in ("classes", "samples"):
+    for folder in ("classes", "samples", "game"):
         (web / folder).mkdir(parents=True, exist_ok=True)
 
     # Ứng viên: ảnh chỉ có một lỗi, lỗi đủ lớn và nằm gần giữa.
@@ -68,10 +80,20 @@ def main(data: Path, web: Path, metrics: Path) -> None:
     for kind, stem, title in SAMPLES:
         root = data / ("boards/test" if kind == "board" else "test")
         shutil.copyfile(root / "images" / f"{stem}.jpg", web / "samples" / f"{stem}.jpg")
-        rows = yolo_to_xyxy(parse_yolo((root / "labels" / f"{stem}.txt").read_text()), 1, 1)
-        items.append({"name": title, "file": f"{stem}.jpg", "truth": [[int(r[0]), *(round(float(v), 4) for v in r[1:])] for r in rows]})
+        items.append({"name": title, "file": f"{stem}.jpg", "truth": truth(root, stem)})
     (web / "samples.json").write_text(json.dumps(items, ensure_ascii=False, indent=1))
 
+    game = []
+    for kind, stems in GAME.items():
+        root = data / ("boards/test" if kind == "board" else "test")
+        for stem in stems:
+            shutil.copyfile(root / "images" / f"{stem}.jpg", web / "game" / f"{stem}.jpg")
+            game.append({"kind": kind, "file": f"{stem}.jpg", "truth": truth(root, stem)})
+    (web / "game.json").write_text(json.dumps(game, separators=(",", ":")))
+
+    history = metrics.with_name("history.json")
+    if history.exists():
+        shutil.copyfile(history, web / "history.json")
     if metrics.exists():
         m = json.loads(metrics.read_text())
         for part in m.values():

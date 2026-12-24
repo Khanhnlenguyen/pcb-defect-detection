@@ -17,7 +17,8 @@
 
 [**Dùng thử web**](https://pcb-defect-detection.netlify.app) &nbsp;|&nbsp; [**Slide báo cáo**](bao-cao/Nhom08_BaoCaoCapNhat.pptx) &nbsp;|&nbsp; [**Notebook kết quả**](notebooks/bao_cao_ket_qua.ipynb) &nbsp;|&nbsp; [Model card](MODEL_CARD.md) &nbsp;|&nbsp; [Nhật ký thay đổi](CHANGELOG.md)
 
-<img src="docs/images/web_demo.gif" alt="Web đang quét một bo mạch và khoanh các lỗi tìm được" width="92%">
+<img src="docs/images/web_demo.gif" alt="Web quét một bo mạch, phóng tới lỗi, xem 3D, chơi Thử mắt và mở thư viện lỗi" width="92%">
+<br><em>Quay từ trang thật, đoạn quét được tua nhanh</em>
 
 </div>
 
@@ -49,7 +50,7 @@ Chỉ số là trung bình theo lớp. Precision, recall và F1 đo ở ngưỡn
 - **Dữ liệu được kiểm tra lại từ đầu**: sửa bảng tên lớp bị gán sai, bỏ thư mục ảnh trùng, bỏ 660 ảnh có nhãn lệch.
 - **Tập kiểm tra tách biệt**: không trùng ảnh gốc với tập huấn luyện, ảnh cả bo được chia theo mẫu bo.
 - **Quét cửa sổ trượt và nhìn bốn lần** để bắt được các vết lỗi chỉ rộng hơn chục pixel.
-- **Ứng dụng web không cần máy chủ**: có phán định đạt hay loại, kiểm tra hàng loạt, in phiếu kiểm tra, thư viện lỗi, chụp bằng camera.
+- **Ứng dụng web không cần máy chủ**: có phán định đạt hay loại, kiểm tra hàng loạt, in phiếu kiểm tra, xem 3D, trình chiếu và trò chơi thi tìm lỗi với mô hình.
 
 ## 2. Bài toán và 10 loại lỗi
 
@@ -287,9 +288,26 @@ Mô hình được tải về một lần rồi chạy bằng WebAssembly ngay t
 
 <div align="center"><img src="docs/images/web_inspect.png" alt="Màn hình kiểm tra: ảnh bo mạch với các khung lỗi, phán định và danh sách lỗi bên phải" width="100%"></div>
 
-**Kiểm tra một ảnh.** Tải lên, kéo thả, dán hoặc chụp bằng camera. Trang đưa ra phán định đạt, xem lại hoặc loại, liệt kê từng lỗi kèm hình phóng to. Có thể bật bản đồ nhiệt, tên lỗi, nhãn thật, phóng to và kéo ảnh, rồi lưu ảnh kết quả, bảng CSV hoặc in phiếu kiểm tra khổ A4.
+**Kiểm tra một ảnh.** Tải lên, kéo thả, dán hoặc chụp bằng camera. Khung quét chạy qua từng ô của bo và lỗi hiện ra ngay khi được tìm thấy. Quét xong, trang đưa ra phán định đạt, xem lại hoặc loại, liệt kê từng lỗi kèm hình phóng to. Có thể bật bản đồ nhiệt, tên lỗi, nhãn thật, kính lúp, kéo ngưỡng để danh sách thay đổi tức thì.
 
 **Đặt bo chuẩn.** Mô hình có thể báo nhầm ở cùng một chỗ trên mọi bo cùng mẫu. Người dùng đánh dấu chỗ đó một lần, các ảnh cả bo sau sẽ bỏ qua, và phiếu in ghi rõ đã bỏ qua bao nhiêu cảnh báo.
+
+### 7.1. Xem 3D, thử mắt và trình chiếu
+
+<table><tr>
+<td width="50%"><img src="docs/images/web_3d.png" alt="Bo mạch dựng 3D, mỗi lỗi là một cột cắm trên bo"></td>
+<td width="50%"><img src="docs/images/web_game.png" alt="Trò chơi Thử mắt: người chơi và mô hình cùng tìm lỗi trên một bo mạch"></td>
+</tr><tr>
+<td><b>Xem 3D.</b> Bo mạch dựng đứng, xoay và phóng to được. Mỗi lỗi là một cột cắm đúng vị trí, cột càng cao thì mô hình càng chắc chắn.</td>
+<td><b>Thử mắt.</b> Người chơi và mô hình cùng tìm lỗi trên sáu ảnh của tập kiểm tra, có giới hạn giờ. Hai bên được chấm theo cùng một luật, và ảnh được chọn mà không nhìn vào kết quả của mô hình.</td>
+</tr></table>
+
+<div align="center"><img src="docs/images/web_show.png" alt="Chế độ trình chiếu phóng tới một vết đứt mạch, tên lỗi và độ tin cậy hiện cỡ lớn" width="78%">
+<br><em>Trình chiếu: trang tự chạy qua các ảnh mẫu, phóng tới từng lỗi và đọc tên lỗi, dùng khi thuyết trình</em></div>
+
+Đưa chuột lên phần đầu trang để soi đèn và thấy lớp đồng bên dưới lớp phủ xanh. Trang có giao diện sáng và tối, âm báo tùy chọn và phím tắt (nhấn <kbd>?</kbd> để xem). Nếu máy đặt chế độ giảm chuyển động, các hiệu ứng sẽ tắt.
+
+### 7.2. Kiểm tra hàng loạt, tiêu chí và phiếu in
 
 <table><tr>
 <td width="50%"><img src="docs/images/web_batch.png" alt="Bảng kết quả kiểm tra hàng loạt và biểu đồ loại lỗi gặp nhiều"></td>
@@ -301,14 +319,14 @@ Mô hình được tải về một lần rồi chạy bằng WebAssembly ngay t
 <td><img src="docs/images/web_model.png" alt="Trang mô hình với AP từng lớp, đường đánh đổi ngưỡng và ma trận nhầm lẫn"></td>
 <td><img src="docs/images/web_sheet.png" alt="Phiếu kiểm tra khổ A4 với ảnh, danh sách lỗi và chỗ ký"></td>
 </tr><tr>
-<td><b>Mô hình.</b> Kéo ngưỡng để xem precision và recall thay đổi, đọc ma trận nhầm lẫn tương tác.</td>
+<td><b>Mô hình.</b> Kéo ngưỡng để xem precision và recall thay đổi, đọc ma trận nhầm lẫn tương tác, xem mAP tăng qua từng giai đoạn.</td>
 <td><b>Phiếu kiểm tra.</b> In ra giấy hoặc lưu PDF, có chỗ cho người kiểm tra và người duyệt ký.</td>
 </tr></table>
 
 <div align="center"><img src="docs/images/web_phone.png" alt="Bốn màn hình của trang trên điện thoại ở chế độ tối" width="92%">
-<br><em>Trên điện thoại, chế độ tối theo cài đặt của máy</em></div>
+<br><em>Trên điện thoại, chế độ tối</em></div>
 
-Chạy trang trên máy:
+### 7.3. Chạy trang trên máy
 
 ```bash
 python -m http.server 8000 --directory web
@@ -388,10 +406,14 @@ GitHub Actions chạy các lệnh trên sau mỗi lần push. Bản Python và b
 │   ├── webassets.py             # dữ liệu cho web
 │   └── __main__.py              # lệnh pcbdefect
 ├── tests/                       # kiểm thử Python và JavaScript
-├── web/                         # ứng dụng web và mô hình ONNX
+├── web/                         # ứng dụng web, không cần bước build
+│   ├── js/, css/                # từng phần của trang nằm trong một module riêng
+│   ├── model/                   # mô hình ONNX và ngưỡng tin cậy
+│   ├── samples/, game/          # ảnh mẫu và ảnh cho phần Thử mắt
+│   └── sw.js                    # để trang chạy khi mất mạng
 ├── weights/pcb10.pt             # trọng số PyTorch
 ├── Nhom08_KiemTraThuongKy01.*   # báo cáo lần 1, giữ nguyên
-└── MODEL_CARD.md, CHANGELOG.md
+└── MODEL_CARD.md, CHANGELOG.md, CITATION.cff
 ```
 
 ## 10. Hạn chế và hướng phát triển
@@ -421,6 +443,8 @@ GitHub Actions chạy các lệnh trên sau mỗi lần push. Bản Python và b
 - Trần Quang Hưng
 
 Giảng viên hướng dẫn: **TS. Đặng Thị Phúc**
+
+Muốn trích dẫn dự án, bấm **Cite this repository** ở trang GitHub hoặc dùng [`CITATION.cff`](CITATION.cff).
 
 > [!NOTE]
 > [Notebook](Nhom08_KiemTraThuongKy01.ipynb) và [slide](Nhom08_KiemTraThuongKy01.pptx) của lần 1 được giữ nguyên để đối chiếu. Biểu đồ ở mục 6.1, 6.3, 6.7 của notebook đó và slide 17, 18 là kết quả tham khảo từ nhóm khác. Mọi hình và số liệu khác trong README này do mã nguồn trong repo tạo ra hoặc chụp từ trang web, trừ bảng ở mục 6.8 có ghi nguồn.

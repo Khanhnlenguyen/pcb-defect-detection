@@ -84,13 +84,14 @@ export function sample(px, W, H, [x, y, w, h], side, flipX, flipY) {
 export const layout = (mode, W, H) => mode === 'closeup' ? [[0, 0, W, H]]
   : tileStarts(H, TILE).flatMap(y => tileStarts(W, TILE).map(x => [x, y, TILE, TILE]));
 
-// run(tensor) -> {data, dims}. onTile(i, tổng, ô theo tỉ lệ 0-1) được gọi trước mỗi ô.
+// run(tensor) -> {data, dims}. onTile(i, tổng, ô theo tỉ lệ 0-1, lỗi ở ô vừa xong) được gọi trước mỗi ô.
 export async function detect(run, { pixels, width: W, height: H, mode, side, floor = 0.05, thr = 0.45, thorough = true }, onTile) {
   const tiles = layout(mode, W, H), found = [];
   const flips = thorough ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
-  for (let i = 0; i < tiles.length; i++) {
+  for (let i = 0, last = 0; i < tiles.length; i++) {
     const [x, y, w, h] = tiles[i], views = [];
-    onTile?.(i, tiles.length, [x / W, y / H, w / W, h / H]);
+    onTile?.(i, tiles.length, [x / W, y / H, w / W, h / H], found.slice(last).filter(d => d.score >= 0.4));
+    last = found.length;
     for (const [fx, fy] of flips) {
       const out = await run(sample(pixels, W, H, tiles[i], side, fx, fy));
       views.push(decode(out.data, out.dims, floor / flips.length).map(d => {

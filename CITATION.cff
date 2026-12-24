@@ -9,7 +9,7 @@ authors:
     given-names: "Quốc Anh"
   - family-names: "Trần"
     given-names: "Quang Hưng"
-version: "3.0.0"
+version: "3.1.0"
 date-released: "2026-12-24"
 repository-code: "https://github.com/Khanhnlenguyen/pcb-defect-detection"
 url: "https://pcb-defect-detection.netlify.app"

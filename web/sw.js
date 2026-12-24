@@ -1,5 +1,5 @@
 // Cho phép dùng trang khi mất mạng: luôn lấy bản mới trước, mất mạng mới dùng bản đã lưu.
-const CACHE = 'pcb-v2';
+const CACHE = 'pcb-v4';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

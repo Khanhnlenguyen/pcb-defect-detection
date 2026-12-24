@@ -2,6 +2,8 @@
 import { $, CLASSES, LEVELS, VERDICTS, el, judge, levelOf, pct, save, toast, vn } from './data.js';
 import { Viewer, crop, render } from './viewer.js';
 import { iou } from './detector.js';
+import { beep } from './sound.js';
+import * as space from './space.js';
 import { analyse, changed, csvCell, fileBase, fromFiles, invalidate, onChange, pixels, recommended, shown, skipped, state, threshold } from './state.js';
 
 const viewer = new Viewer($('canvas'), { onSelect: i => select(i, false) });
@@ -10,6 +12,7 @@ let selected = -1, run = 0;
 export function select(i, move = true) {
   selected = i; $('skipOne').disabled = i < 0;
   [...$('defects').querySelectorAll('button')].forEach((b, k) => { b.classList.toggle('on', k === i); if (k === i) b.scrollIntoView({ block: 'nearest' }); });
+  space.select(i);
   if (move && i >= 0) viewer.focus(i); else viewer.set({ active: i });
 }
 
@@ -51,6 +54,9 @@ function paint() {
   $('skipNote').textContent = state.skips.length ? `Đang bỏ qua ${state.skips.length} vị trí theo bo chuẩn, ảnh này có ${hidden}.` : 'Mô hình báo nhầm ở cùng một chỗ? Bỏ qua chỗ đó trên mọi ảnh cùng mẫu bo.';
   selected = -1;
   viewer.set({ marks: dets, all: r.detections, truth: item.truth || [], active: -1, scan: null });
+  space.update(item.image, dets);
+  $('chip').dataset.led = j.verdict;
+  return j;
 }
 
 export async function open(item) {
@@ -59,7 +65,9 @@ export async function open(item) {
   [...$('strip').children].forEach(b => b.setAttribute('aria-pressed', b === item.thumb));
   $('truthBtn').disabled = !item.truth;
   viewer.set({ marks: [], all: [], truth: [], scan: null });
-  if (!item.result) {
+  const fresh = !item.result;
+  if (fresh) {
+    $('chip').dataset.led = 'busy';
     $('verdict').dataset.verdict = 'wait';
     $('verdict').replaceChildren(el('strong', { textContent: 'Đang kiểm tra' }), el('span', { textContent: item.name }));
     $('golden').hidden = true; $('defects').replaceChildren(); $('facts').textContent = '';
@@ -70,10 +78,11 @@ export async function open(item) {
     if (me !== run) return;
     viewer.show(image);
     if (state.config) $('note').textContent = '';
-    await analyse(item, ({ i, n, tile }) => { if (me === run && n > 1) { $('note').textContent = `Đang quét ô ${i + 1} trên ${n}`; viewer.set({ scan: tile }); } });
+    await analyse(item, p => { if (me !== run) return; if (p.n > 1) $('note').textContent = `Đang quét ô ${p.i + 1} trên ${p.n}`; viewer.sweep(p); });
     if (me !== run) return;
     $('note').textContent = '';
-    paint();
+    const j = paint();
+    if (fresh) { viewer.reveal(); beep(j.verdict); $('verdict').classList.remove('hit'); $('verdict').offsetWidth; $('verdict').classList.add('hit'); }
     changed('result');
   } catch (e) {
     if (me !== run) return;
@@ -88,7 +97,7 @@ export async function open(item) {
 export function addThumb(item, first) {
   const pic = el('span', { className: 'pic' });
   pic.style.backgroundImage = `url("${item.url}")`;
-  item.thumb = el('button', { type: 'button', onclick: () => open(item) }, pic, item.name.length > 34 ? item.name.slice(0, 32) + '…' : item.name);
+  item.thumb = el('button', { type: 'button', onclick: () => { open(item); const b = document.querySelector('.bench'); if (b.getBoundingClientRect().top < -60) b.scrollIntoView({ behavior: 'smooth' }); } }, pic, item.name.length > 34 ? item.name.slice(0, 32) + '…' : item.name);
   item.thumb.setAttribute('aria-pressed', 'false');
   first ? $('strip').prepend(item.thumb) : $('strip').append(item.thumb);
   state.items.push(item);
@@ -128,6 +137,13 @@ document.querySelectorAll('[data-layer]').forEach(b => b.onclick = () => {
   b.setAttribute('aria-pressed', on);
   viewer.layers[b.dataset.layer] = on; viewer.draw();
 });
+$('to3d').onclick = () => {
+  const on = $('to3d').getAttribute('aria-pressed') !== 'true', item = state.current;
+  if (on && !item?.result) return toast('Đợi mô hình quét xong ảnh này');
+  $('to3d').setAttribute('aria-pressed', on);
+  space.toggle(on, item.image, shown(item));
+};
+space.mount(i => select(i, false));
 $('zoomIn').onclick = () => viewer.zoom(1.5); $('zoomOut').onclick = () => viewer.zoom(1 / 1.5); $('zoomFit').onclick = () => viewer.fit();
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : $('kiem-tra').requestFullscreen?.();
 document.addEventListener('fullscreenchange', () => { $('full').textContent = document.fullscreenElement ? 'Thoát toàn màn hình' : 'Toàn màn hình'; });

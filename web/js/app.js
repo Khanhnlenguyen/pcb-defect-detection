@@ -1,20 +1,27 @@
 import { $, el, toast } from './data.js';
 import { addFiles, addThumb, open } from './inspect.js';
 import { addBatch } from './batch.js';
+import * as game from './game.js';
+import * as lamp from './lamp.js';
 import * as library from './library.js';
 import * as model from './model.js';
 import { boot, state } from './state.js';
 import './report.js';
+import { stop as stopShow } from './show.js';
+import { enable as sound } from './sound.js';
 
 // ---------- Chuyển phần theo địa chỉ ----------
-const VIEWS = ['kiem-tra', 'hang-loat', 'thu-vien', 'mo-hinh'];
+const VIEWS = ['kiem-tra', 'hang-loat', 'thu-mat', 'thu-vien', 'mo-hinh'];
 function route() {
   const id = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : VIEWS[0];
   VIEWS.forEach(v => { $(v).hidden = v !== id; });
   [...$('fingers').children].forEach(a => a.getAttribute('href') === `#${id}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  id === 'thu-mat' ? game.enter() : game.leave();
+  if (id !== 'kiem-tra') stopShow();
   traces();
 }
-addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+addEventListener('hashchange', () => { const go = () => { route(); scrollTo(0, 0); }; document.startViewTransition && !calm.matches ? document.startViewTransition(go) : go(); });
 
 // ---------- Đường mạch nối thanh menu với con chip ----------
 function traces() {
@@ -45,11 +52,29 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classLi
 addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); if (e.dataTransfer.files.length) receive(e.dataTransfer.files); });
 addEventListener('paste', e => { if (e.clipboardData?.files.length) receive(e.clipboardData.files); });
 
+// ---------- Giao diện sáng tối, âm báo ----------
+const THEME = 'pcb-theme-v1';
+function theme(v, keep) {
+  v === 'auto' ? delete document.documentElement.dataset.theme : document.documentElement.dataset.theme = v;
+  document.querySelectorAll('[data-theme-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeSet === v));
+  if (keep) try { localStorage.setItem(THEME, v); } catch { /* chỉ mất khi tải lại */ }
+}
+let saved = 'auto';
+try { saved = localStorage.getItem(THEME) || 'auto'; } catch { /* trình duyệt chặn bộ nhớ */ }
+theme(saved);
+document.querySelectorAll('[data-theme-set]').forEach(b => { b.onclick = () => theme(b.dataset.themeSet, true); });
+$('soundBtn').onclick = () => { const on = $('soundBtn').getAttribute('aria-pressed') !== 'true'; sound(on); $('soundBtn').setAttribute('aria-pressed', on); $('soundBtn').textContent = on ? 'Âm báo đang bật' : 'Bật âm báo'; };
+$('keysBtn').onclick = () => $('keys').showModal();
+addEventListener('keydown', e => { if (e.key === '?' && !e.target.closest('input, textarea, select') && !document.querySelector('dialog[open]')) $('keys').showModal(); });
+
 // ---------- Khởi động ----------
+lamp.start();
 route();
 document.fonts?.ready.then(traces);
 
 fetch('metrics.json').then(r => r.json()).then(m => { model.start(m); library.setMetrics(m); }).catch(console.error);
+
+fetch('history.json').then(r => r.json()).then(model.history).catch(console.error);
 
 fetch('samples.json').then(r => r.json()).then(samples => {
   samples.forEach(x => addThumb({ name: x.name, truth: x.truth, url: `samples/${x.file}`, blob: async () => (await fetch(`samples/${x.file}`)).blob() }));

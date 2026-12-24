@@ -7,7 +7,7 @@
 | **Đầu vào** | Ảnh RGB, 416×416 pixel, giá trị 0 đến 1 |
 | **Đầu ra** | Khung, tên lớp và độ tin cậy cho 10 loại lỗi |
 | **Ngưỡng khuyên dùng** | 0,25 cho ảnh cận cảnh, 0,475 cho ảnh cả bo (quét kỹ), lưu trong [`web/model/config.json`](web/model/config.json) |
-| **Phiên bản** | 3.0.0, tháng 12 năm 2026 |
+| **Phiên bản** | 3.0.0, tháng 12 năm 2026 (dùng trong ứng dụng 3.1.0) |
 
 ## Dùng để làm gì
 

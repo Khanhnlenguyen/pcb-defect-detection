@@ -26,7 +26,7 @@ async function mainThreadCall() {
   let runtime;
   return async (type, job, onProgress) => {
     if (type === 'load') { runtime = await load(onProgress); return { config: runtime.config, threads: runtime.threads, speed: runtime.speed }; }
-    const t0 = performance.now(), detections = await runtime.detect(job, (i, n, tile) => onProgress?.({ i, n, tile }));
+    const t0 = performance.now(), detections = await runtime.detect(job, (i, n, tile, hits) => onProgress?.({ i, n, tile, hits }));
     return { detections, ms: performance.now() - t0 };
   };
 }

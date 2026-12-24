@@ -1,12 +1,13 @@
-// Khung xem ảnh: phóng to, kéo, khung lỗi, bản đồ nhiệt, nhãn thật, vệt quét.
+// Khung xem ảnh: phóng to, kéo, khung lỗi, bản đồ nhiệt, nhãn thật, kính lúp và hiệu ứng quét.
 import { CLASSES, LEVELS, levelOf } from './data.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)');
+const clamp = v => Math.min(1, Math.max(0, v)), ease = v => 1 - (1 - clamp(v)) ** 3;
 
 export class Viewer {
-  constructor(canvas, { onSelect }) {
-    Object.assign(this, { canvas, g: canvas.getContext('2d'), onSelect, view: { k: 1, x: 0, y: 0 }, marks: [], truth: [], all: [], active: -1, scan: null,
-      layers: { boxes: true, names: false, heat: false, truth: false }, image: null, pointers: new Map() });
+  constructor(canvas, { onSelect, onTap, overlay }) {
+    Object.assign(this, { onTap, overlay, lit: [], pings: [], born: 0, until: 0, cursor: null, canvas, g: canvas.getContext('2d'), onSelect, view: { k: 1, x: 0, y: 0 }, marks: [], truth: [], all: [], active: -1, scan: null,
+      layers: { boxes: true, names: false, heat: false, truth: false, lens: false }, image: null, pointers: new Map() });
     const observer = new ResizeObserver(() => { this.resize(); this.fit(false); });
     observer.observe(canvas.parentElement);
     canvas.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
@@ -14,8 +15,10 @@ export class Viewer {
     canvas.addEventListener('pointermove', e => this.drag(e));
     for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, e => {
       this.pointers.delete(e.pointerId);
-      if (end === 'pointerup' && this.moved < 6) this.onSelect(this.hit(e.offsetX, e.offsetY));
+      if (end !== 'pointerup' || this.moved >= 6 || !this.image) return;
+      if (this.onTap) { const { k, x, y } = this.view; this.onTap((e.offsetX - x) / k / this.image.width, (e.offsetY - y) / k / this.image.height); } else this.onSelect(this.hit(e.offsetX, e.offsetY));
     });
+    canvas.addEventListener('pointerleave', () => { this.cursor = null; if (this.layers.lens) this.draw(); });
     canvas.addEventListener('dblclick', e => this.zoom(2, e.offsetX, e.offsetY));
   }
 
@@ -25,8 +28,29 @@ export class Viewer {
     this.canvas.width = Math.round(r.width * d); this.canvas.height = Math.round(r.height * d);
   }
 
-  show(image) { this.image = image; this.active = -1; this.scan = null; this.resize(); this.fit(false); }
+  show(image) { Object.assign(this, { image, active: -1, scan: null, lit: [], pings: [], born: 0 }); this.resize(); this.fit(false); }
   set(props) { Object.assign(this, props); this.draw(); }
+
+  // ---------- Hiệu ứng: vẽ liên tục chỉ khi còn thứ đang chuyển động ----------
+  play(ms = 0) {
+    this.until = Math.max(this.until, performance.now() + ms);
+    if (still.matches) return this.draw();
+    if (this.raf) return;
+    let last = 0;                                              // khi đang quét chỉ vẽ khoảng 30 hình mỗi giây, nhường máy cho mô hình
+    const loop = t => { this.raf = 0; if (!this.scan || t - last > 30) { last = t; this.draw(); } if (this.scan || performance.now() < this.until) this.raf = requestAnimationFrame(loop); };
+    this.raf = requestAnimationFrame(loop);
+  }
+  // Mô hình bắt đầu xem ô mới: ô cũ sáng hẳn, lỗi vừa thấy phát sóng.
+  sweep({ i, tile, hits = [] }) {
+    const now = performance.now();
+    if (!i) this.lit = []; else if (this.scan) { this.lit.push(this.scan); this.pace = now - this.tile0; }
+    this.scan = tile; this.tile0 = now;
+    hits.forEach((d, k) => this.ping(d.box, LEVELS[levelOf(d.cls)].color, k * 90));
+    this.play();
+  }
+  ping(box, color, delay = 0) { this.pings.push({ box, color, t: performance.now() + delay }); this.play(900 + delay); }
+  // Quét xong: các khung thu về đúng vị trí, lần lượt từng cái.
+  reveal() { this.scan = null; this.lit = []; this.born = performance.now(); this.play(700 + this.marks.length * 45); }
 
   home() {
     const k = Math.min(this.w / this.image.width, this.h / this.image.height) * 0.96;
@@ -43,6 +67,8 @@ export class Viewer {
 
   drag(e) {
     const old = this.pointers.get(e.pointerId), now = [e.offsetX, e.offsetY];
+    this.cursor = now;
+    if (this.layers.lens) { if (old) { this.moved += Math.abs(now[0] - old[0]) + Math.abs(now[1] - old[1]); this.pointers.set(e.pointerId, now); } this.canvas.style.cursor = 'none'; return this.draw(); }
     if (!old) { this.canvas.style.cursor = this.hit(...now) >= 0 ? 'pointer' : 'grab'; return; }
     if (this.pointers.size === 2) {
       const other = [...this.pointers].find(([id]) => id !== e.pointerId)[1], dist = p => Math.hypot(p[0] - other[0], p[1] - other[1]);
@@ -56,9 +82,12 @@ export class Viewer {
     this.active = i;
     const m = this.marks[i];
     if (!m) return this.draw();
-    const [x1, y1, x2, y2] = this.toPixels(m.box), size = Math.max(x2 - x1, y2 - y1, 12);
-    const k = Math.min(Math.max(this.home().k, Math.min(this.w, this.h) / (size * 5)), 14);
-    this.go({ k, x: this.w / 2 - (x1 + x2) / 2 * k, y: this.h / 2 - (y1 + y2) / 2 * k });
+    const [x1, y1, x2, y2] = this.toPixels(m.box), side = Math.min(this.image.width, this.image.height);
+    // Giữ ít nhất một phần năm ảnh trong khung nhìn, để lỗi rất nhỏ vẫn còn đường mạch xung quanh mà so sánh.
+    const see = Math.max((x2 - x1) * 5, (y2 - y1) * 5, side * 0.2), middle = document.body.classList.contains('show') ? 0.43 : 0.5;
+    const k = Math.min(Math.max(this.home().k, Math.min(this.w, this.h) / see), 14);
+    this.ping(m.box, LEVELS[levelOf(m.cls)].color, 260);
+    this.go({ k, x: this.w / 2 - (x1 + x2) / 2 * k, y: this.h * middle - (y1 + y2) / 2 * k });
   }
 
   go(goal, animate = true) {
@@ -96,16 +125,58 @@ export class Viewer {
     g.clearRect(0, 0, this.w, this.h);
     g.imageSmoothingEnabled = v.k < 6;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(image, v.x, v.y, image.width * v.k, image.height * v.k);
+    const now = performance.now(), paint = () => g.drawImage(image, v.x, v.y, image.width * v.k, image.height * v.k);
+    paint();
+    if (this.scan) this.drawScan(now, paint);
     if (this.layers.heat) this.drawHeat();
     if (this.layers.truth) this.truth.forEach(t => this.rect(this.toScreen(t.slice(1)), '#fff', 2, [6, 5]));
-    if (this.scan) {
-      const [x, y, w, h] = this.scan, s = this.toScreen([x, y, x + w, y + h]);
-      g.fillStyle = 'rgba(230,189,98,.22)'; g.fillRect(s[0], s[1], s[2] - s[0], s[3] - s[1]);
-      this.rect(s, '#e6bd62', 2);
+    if (this.layers.boxes) this.marks.forEach((m, i) => i !== this.active && this.mark(m, i, now));
+    if (this.marks[this.active]) this.mark(this.marks[this.active], this.active, now);
+    this.overlay?.(g, this, now);
+    this.drawPings(now);
+    if (this.layers.lens && this.cursor) this.drawLens();
+  }
+
+  // Ảnh tối đi, ô đã xem sáng lại, tia quét chạy trong ô đang xem.
+  drawScan(now, paint) {
+    const { g } = this, tile = ([x, y, w, h]) => this.toScreen([x, y, x + w, y + h]), all = this.toScreen([0, 0, 1, 1]);
+    g.fillStyle = 'rgba(2,12,7,.72)'; g.fillRect(all[0], all[1], all[2] - all[0], all[3] - all[1]);
+    const s = tile(this.scan), u = clamp((now - this.tile0) / Math.max(180, this.pace || 420)), y = s[1] + (s[3] - s[1]) * u;
+    g.save(); g.beginPath();
+    for (const t of this.lit) { const a = tile(t); g.rect(a[0], a[1], a[2] - a[0], a[3] - a[1]); }
+    g.rect(s[0], s[1], s[2] - s[0], y - s[1]);
+    g.clip(); paint(); g.restore();
+    const glow = g.createLinearGradient(0, y - 46, 0, y);
+    glow.addColorStop(0, 'rgba(236,198,107,0)'); glow.addColorStop(1, 'rgba(236,198,107,.5)');
+    g.fillStyle = glow; g.fillRect(s[0], Math.max(s[1], y - 46), s[2] - s[0], Math.min(46, y - s[1]));
+    g.fillStyle = '#fff4d0'; g.fillRect(s[0], y - 1, s[2] - s[0], 2);
+    const c = 16; g.strokeStyle = '#ecc66b'; g.lineWidth = 2.5; g.beginPath();
+    for (const [a, b, dx, dy] of [[s[0], s[1], 1, 1], [s[2], s[1], -1, 1], [s[0], s[3], 1, -1], [s[2], s[3], -1, -1]]) { g.moveTo(a + dx * c, b); g.lineTo(a, b); g.lineTo(a, b + dy * c); }
+    g.stroke();
+  }
+
+  drawPings(now) {
+    const { g } = this;
+    this.pings = this.pings.filter(p => now < p.t + 800);
+    for (const p of this.pings) for (const lag of [0, 0.22]) {
+      const u = (now - p.t) / 800 - lag;
+      if (u <= 0 || u >= 1 || still.matches) continue;
+      const s = this.toScreen(p.box);
+      g.globalAlpha = (1 - u) ** 1.5; g.strokeStyle = p.color; g.lineWidth = 3; g.beginPath();
+      g.arc((s[0] + s[2]) / 2, (s[1] + s[3]) / 2, Math.max(s[2] - s[0], s[3] - s[1]) / 2 + 46 * ease(u), 0, 7); g.stroke(); g.globalAlpha = 1;
     }
-    if (this.layers.boxes) this.marks.forEach((m, i) => i !== this.active && this.mark(m, i));
-    if (this.marks[this.active]) this.mark(this.marks[this.active], this.active);
+  }
+
+  drawLens() {
+    const { g, image, view: v } = this, [cx, cy] = this.cursor, r = Math.min(104, this.w * 0.28), k = Math.max(v.k * 3.2, 3);
+    g.save(); g.beginPath(); g.arc(cx, cy, r, 0, 7); g.clip();
+    g.fillStyle = '#05130c'; g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    g.imageSmoothingEnabled = k < 9;
+    g.drawImage(image, cx - (cx - v.x) / v.k * k, cy - (cy - v.y) / v.k * k, image.width * k, image.height * k);
+    const shine = g.createRadialGradient(cx - r * 0.4, cy - r * 0.5, 0, cx, cy, r);
+    shine.addColorStop(0, 'rgba(255,255,255,.16)'); shine.addColorStop(0.5, 'rgba(255,255,255,0)'); shine.addColorStop(1, 'rgba(0,0,0,.34)');
+    g.fillStyle = shine; g.fillRect(cx - r, cy - r, 2 * r, 2 * r); g.restore();
+    for (const [w, c] of [[8, '#0b1a12'], [4, '#ecc66b']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
   }
 
   rect(s, color, width, dash = []) {
@@ -116,9 +187,12 @@ export class Viewer {
     g.setLineDash([]);
   }
 
-  mark(m, i) {
+  mark(m, i, now = performance.now()) {
     const { g } = this, on = i === this.active, color = LEVELS[levelOf(m.cls)].color, s = this.toScreen(m.box);
     if (s[2] < 0 || s[3] < 0 || s[0] > this.w || s[1] > this.h) return;
+    const e = still.matches ? 1 : ease((now - this.born - i * 45) / 320);
+    if (e <= 0) return;
+    if (e < 1) { const o = 34 * (1 - e); g.globalAlpha = e; this.rect([s[0] - o, s[1] - o, s[2] + o, s[3] + o], color, 2); g.globalAlpha = 1; return; }
     this.rect(s, color, on ? 4 : 2);
     const text = this.layers.names || on ? `${i + 1} ${CLASSES[m.cls].name} ${Math.round(m.score * 100)}%` : `${i + 1}`;
     g.font = '600 13px "Be Vietnam Pro", sans-serif';
