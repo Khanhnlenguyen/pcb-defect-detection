@@ -10,6 +10,9 @@ from pathlib import Path
 
 
 def main(argv: list[str] | None = None) -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows ghi ra file bằng bảng mã không có tiếng Việt
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="pcbdefect", description="Nhận dạng lỗi trên ảnh bo mạch in")
     sub = p.add_subparsers(dest="command", required=True, metavar="lệnh")
 

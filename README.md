@@ -360,7 +360,7 @@ Tải dữ liệu ở [mục 3.1](#31-nguồn-dữ-liệu), đặt `DSPCBSD/` v�
 pip install -e ".[train]"
 pcbdefect prepare --raw . --out data/pcb10          # làm sạch, chia tập, cắt ô
 pcbdefect train --epochs 30 --imgsz 320             # huấn luyện
-pcbdefect export runs/detect/runs/pcb10/weights/best.pt --imgsz 320
+pcbdefect export runs/pcb10/weights/best.pt --imgsz 320
 pcbdefect evaluate                                  # chọn ngưỡng, đo trên tập kiểm tra
 pcbdefect figures                                   # vẽ các hình trong docs/images
 pcbdefect webassets                                 # cập nhật ảnh mẫu và số liệu cho web
@@ -368,8 +368,8 @@ pcbdefect webassets                                 # cập nhật ảnh mẫu v
 
 Có GPU thì dùng một trong hai cách:
 
-- **Windows có card NVIDIA**: bấm đúp [`scripts/train_gpu.bat`](scripts/train_gpu.bat).
-- **Google Colab hoặc Kaggle**: mở [`notebooks/train_gpu.ipynb`](notebooks/train_gpu.ipynb).
+- **Kaggle**: [mở `train_gpu.ipynb` trên Kaggle](https://kaggle.com/kernels/welcome?src=https://github.com/Khanhnlenguyen/pcb-defect-detection/blob/main/notebooks/train_gpu.ipynb), thêm bộ dữ liệu, chọn GPU T4 x2 và bật Internet.
+- **Windows có card NVIDIA**: bấm đúp [`scripts/train_gpu.bat`](scripts/train_gpu.bat). File tự tạo môi trường, cài PyTorch cho GPU, làm sạch dữ liệu rồi huấn luyện.
 
 ### 8.3. Kiểm thử
 
@@ -380,7 +380,7 @@ pytest -q
 node --test tests/detector.test.mjs
 ```
 
-GitHub Actions chạy các lệnh trên sau mỗi lần push. Bản Python và bản JavaScript dùng chung một thuật toán và đã được đối chiếu trên 45 ảnh mẫu: 119 trên 120 khung trùng nhau về lớp và vị trí (IoU từ 0,8), điểm tin cậy chênh trung bình 0,003.
+GitHub Actions chạy các lệnh trên sau mỗi lần push, và chạy cả `train_gpu.bat` trên một máy Windows với bộ dữ liệu giả. Bản Python và bản JavaScript dùng chung một thuật toán và đã được đối chiếu trên 45 ảnh mẫu: 119 trên 120 khung trùng nhau về lớp và vị trí (IoU từ 0,8), điểm tin cậy chênh trung bình 0,003.
 
 ## 9. Cấu trúc thư mục
 

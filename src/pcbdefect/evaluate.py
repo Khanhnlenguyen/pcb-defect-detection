@@ -42,7 +42,7 @@ def collect(detector: Detector, data: Path, mode: str, split: str, thorough: boo
 
 def best_conf(samples) -> float:
     curve = evaluate(samples, len(CLASSES))["curve"]
-    return float(curve["conf"][int(np.nanargmax(curve["f1"]))])
+    return float(curve["conf"][int(np.nan_to_num(curve["f1"]).argmax())])
 
 
 def summarise(samples, conf: float) -> dict:

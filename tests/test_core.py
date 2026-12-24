@@ -1,11 +1,14 @@
+import json
+
 import numpy as np
 import pytest
 from PIL import Image
+from tiny_raw import make
 
 from pcbdefect.boxes import crop_labels, fuse_views, nms, parse_yolo, tile_starts, yolo_to_xyxy
 from pcbdefect.classes import CLASSES, CLASSES_VI, DSPCBSD_TO_UNIFIED, HRIPCB_TO_UNIFIED
 from pcbdefect.metrics import average_precision, confusion, evaluate
-from pcbdefect.prepare import board_split, is_val, rot90, source_stem, upright_images
+from pcbdefect.prepare import board_split, is_val, prepare, rot90, source_stem, upright_images
 
 
 def test_class_tables_agree_by_name():
@@ -123,3 +126,15 @@ def test_threshold_curve_trades_precision_for_recall():
     low, high = np.abs(c["conf"] - 0.2).argmin(), np.abs(c["conf"] - 0.6).argmin()
     assert (c["precision"][low], c["recall"][low]) == pytest.approx((2 / 3, 1))
     assert (c["precision"][high], c["recall"][high]) == pytest.approx((1, 0.5))
+
+
+def test_prepare_builds_all_splits(tmp_path):
+    make(tmp_path)
+    stats = prepare(tmp_path, tmp_path / "out")
+    assert {"train/ds", "train/hri", "val/ds", "val/hri", "test/ds", "test/hri"} == set(stats["images"])
+    assert json.loads((tmp_path / "out/stats.json").read_text(encoding="utf-8")) == stats
+    for split in ("train", "val", "test"):
+        images = {p.stem for p in (tmp_path / "out" / split / "images").iterdir()}
+        labels = {p.stem for p in (tmp_path / "out" / split / "labels").iterdir()}
+        assert images and images == labels
+    assert {p.stem[:2] for p in (tmp_path / "out/boards/test/images").iterdir()} == {"08"}

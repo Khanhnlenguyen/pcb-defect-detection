@@ -81,7 +81,7 @@ def main(data: Path, web: Path, metrics: Path) -> None:
         root = data / ("boards/test" if kind == "board" else "test")
         shutil.copyfile(root / "images" / f"{stem}.jpg", web / "samples" / f"{stem}.jpg")
         items.append({"name": title, "file": f"{stem}.jpg", "truth": truth(root, stem)})
-    (web / "samples.json").write_text(json.dumps(items, ensure_ascii=False, indent=1))
+    (web / "samples.json").write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
 
     game = []
     for kind, stems in GAME.items():

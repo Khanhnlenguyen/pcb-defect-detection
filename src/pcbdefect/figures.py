@@ -477,4 +477,4 @@ def run(data: Path, raw: Path, docs: Path, runs: list[Path], only: str | None = 
     if runs:
         curves(runs, out)
     if (docs / "history.json").exists():
-        progress(json.loads((docs / "history.json").read_text()), out)
+        progress(json.loads((docs / "history.json").read_text(encoding="utf-8")), out)

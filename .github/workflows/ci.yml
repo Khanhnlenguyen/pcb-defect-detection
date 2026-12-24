@@ -15,8 +15,8 @@ jobs:
       matrix:
         python-version: ["3.10", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -27,10 +27,43 @@ jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
       - name: Kiểm tra cú pháp
         run: for f in web/js/*.js; do node --check --input-type=module < "$f"; done
       - run: node --test tests/detector.test.mjs
+
+  # Chạy thật scripts/train_gpu.bat trên Windows với bộ dữ liệu giả. Máy của GitHub không có GPU nên học trên CPU.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      MODEL: yolov8n.pt
+      IMGSZ: 64
+      EPOCHS: 1
+      BATCH: 8
+      DEVICE: cpu
+      NAME: thu
+      TORCH_INDEX: https://download.pytorch.org/whl/cpu
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Tạo bộ dữ liệu giả
+        run: |
+          pip install -q numpy pillow
+          python tests/tiny_raw.py .
+      - name: Chạy train_gpu.bat
+        shell: cmd
+        run: scripts\train_gpu.bat
+      - name: Hai lệnh tiếp theo mà file .bat hướng dẫn
+        shell: cmd
+        run: |
+          .venv\Scripts\pcbdefect export runs\thu\weights\best.pt --imgsz 64 || exit /b 1
+          .venv\Scripts\pcbdefect evaluate --out thu.json || exit /b 1
+      - name: Bản PyTorch cho GPU mà file .bat tải về vẫn còn
+        shell: cmd
+        run: .venv\Scripts\python -m pip install --dry-run --ignore-installed --no-deps torch torchvision --index-url https://download.pytorch.org/whl/cu126

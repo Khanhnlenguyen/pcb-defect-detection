@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 
 def enable_cpu_bf16() -> None:
@@ -64,7 +65,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     model.train(
         data=a.data, epochs=a.epochs, imgsz=a.imgsz, batch=a.batch, device=a.device,
-        project="runs", name=a.name, exist_ok=True, seed=0, cache=a.cache or False,
+        project=str(Path("runs").resolve()), name=a.name, exist_ok=True, seed=0, cache=a.cache or False,
         optimizer="AdamW", lr0=a.lr0, cos_lr=True, warmup_epochs=1,
         # Ảnh PCB không có chiều trên/dưới cố định nên lật cả hai trục.
         fliplr=0.5, flipud=0.5, mosaic=0.5, close_mosaic=a.close_mosaic, scale=0.3,

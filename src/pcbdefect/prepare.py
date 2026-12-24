@@ -151,7 +151,8 @@ def prepare(raw: Path, out: Path, seed: int = 0, board_crops: int = 6) -> dict:
 
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(CLASSES))
     (out / "data.yaml").write_text(
-        f"path: {out.resolve().as_posix()}\ntrain: train/images\nval: val/images\ntest: test/images\nnames:\n{names}\n"
+        f"path: {out.resolve().as_posix()}\ntrain: train/images\nval: val/images\ntest: test/images\nnames:\n{names}\n",
+        encoding="utf-8",
     )
     stats = {
         "images": {f"{s}/{src}": n for (s, src), n in sorted(images.items())},
@@ -161,7 +162,7 @@ def prepare(raw: Path, out: Path, seed: int = 0, board_crops: int = 6) -> dict:
         "hripcb_val_boards": sorted(VAL_BOARDS),
         "hripcb_test_boards": sorted(TEST_BOARDS),
     }
-    (out / "stats.json").write_text(json.dumps(stats, indent=2, ensure_ascii=False))
+    (out / "stats.json").write_text(json.dumps(stats, indent=2, ensure_ascii=False), encoding="utf-8")
     return stats
 
 
