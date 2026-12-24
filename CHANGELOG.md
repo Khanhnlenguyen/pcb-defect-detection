@@ -16,6 +16,7 @@ Mô hình và số liệu giữ nguyên như bản 3.0.0. Bản này chỉ thay 
 
 **Tài liệu**
 - Thêm `CITATION.cff`, hình mới trong README và slide.
+- Vẽ lại sơ đồ phương pháp theo lối phối cảnh, dùng ảnh thật của từng bước. Thêm sơ đồ dòng dữ liệu và bên trong mạng.
 
 ## 3.0.0 (24/12/2026)
 

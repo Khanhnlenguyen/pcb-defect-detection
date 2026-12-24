@@ -123,7 +123,14 @@ Bản HRIPCB trên Roboflow có hai bản cho mỗi ảnh: bản gốc và bản
 - 1.639 trên 1.642 ảnh của `PCB/valid` có bản gốc nằm trong `DSPCBSD/train`. Gộp các thư mục như dự định ban đầu sẽ làm lộ ảnh kiểm tra cho mô hình, một dạng rò rỉ dữ liệu rất phổ biến trong nghiên cứu học máy [21].
 - 333 trên 693 ảnh gốc của HRIPCB nằm ở nhiều hơn một tập.
 
-Phiên bản này bỏ hẳn `PCB/` và chia lại từ đầu.
+Phiên bản này bỏ hẳn `PCB/` và chia lại từ đầu. Trong 24.726 ảnh tải về, 13.777 ảnh (56%) bị loại:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/dataflow-dark.svg">
+  <img src="docs/dataflow.svg" alt="Từ ba thư mục ảnh tới phần bị loại và ba tập huấn luyện, validation, kiểm tra" width="100%">
+</picture>
+
+<div align="center"><em>Số bên phải đếm theo ảnh gốc. Sau đó mỗi ảnh cả bo trong tập huấn luyện được cắt thành 7 ô.</em></div>
 
 ### 3.5. Cách chia tập
 
@@ -138,8 +145,10 @@ Chia theo mẫu bo thay vì theo ảnh giúp phép đo trả lời đúng câu h
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pcb-pipeline-dark.svg">
-  <img src="docs/pcb-pipeline.svg" alt="Hai bộ dữ liệu được thống nhất về 10 lớp, loại ảnh trùng, cắt ô, huấn luyện YOLOv8n bốn giai đoạn, xuất ONNX, đánh giá và đưa lên web" width="100%">
+  <img src="docs/pcb-pipeline.svg" alt="Sáu bước: hai bộ dữ liệu, thống nhất 10 lớp, loại ảnh trùng và chia theo bo, cắt ô 226 x 226, huấn luyện YOLOv8n bốn giai đoạn, xuất ONNX và đưa lên web" width="100%">
 </picture>
+
+Mọi hình trong sơ đồ là ảnh thật của dự án. Ba lớp xanh ở bước 5 là phản ứng của mạng với đúng ô ảnh nằm dưới. Các cột đỏ ở bước 6 là năm vết đứt mô hình tìm được trên bo 12, bo không có trong tập huấn luyện; cột càng cao thì độ tin cậy càng lớn.
 
 ### 4.1. Mô hình
 
@@ -152,6 +161,13 @@ YOLOv8n [2] kế thừa ý tưởng một giai đoạn của YOLO [1]: một l�
 | Bộ tối ưu | AdamW, tốc độ học giảm theo cosine | [9], [10] |
 | Tăng cường | Mosaic, lật ngang, lật dọc, dịch, đổi tỉ lệ, đổi màu | [11] |
 | Khởi tạo | Trọng số huấn luyện trước trên COCO | [3], [12] |
+
+Hình dưới cho thấy mạng nhìn một ảnh cận cảnh ra sao. Tầng 2 bắt các cạnh của đường mạch, tầng 4 và 6 sáng lên ở đúng chỗ có dị vật, tầng 9 chỉ còn 13×13 ô nhưng mỗi ô nhìn được cả một vùng rộng.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/network-dark.svg">
+  <img src="docs/network.svg" alt="Ảnh vào, bản đồ kích hoạt của bốn tầng, và kết quả có ba khung lỗi" width="100%">
+</picture>
 
 ### 4.2. Cắt ô cho ảnh cả bo
 
@@ -363,6 +379,7 @@ pcbdefect train --epochs 30 --imgsz 320             # huấn luyện
 pcbdefect export runs/pcb10/weights/best.pt --imgsz 320
 pcbdefect evaluate                                  # chọn ngưỡng, đo trên tập kiểm tra
 pcbdefect figures                                   # vẽ các hình trong docs/images
+python -m pcbdefect.diagram                         # vẽ ba sơ đồ SVG trong docs
 pcbdefect webassets                                 # cập nhật ảnh mẫu và số liệu cho web
 ```
 
@@ -389,6 +406,8 @@ GitHub Actions chạy các lệnh trên sau mỗi lần push, và chạy cả `t
 ├── docs/
 │   ├── images/                  # hình trong README
 │   ├── pcb-pipeline*.svg        # sơ đồ phương pháp, bản sáng và tối
+│   ├── network*.svg             # bên trong mạng
+│   ├── dataflow*.svg            # dòng dữ liệu
 │   ├── metrics.json             # số liệu trên tập kiểm tra
 │   └── history.json             # kết quả của từng giai đoạn
 ├── notebooks/
@@ -403,6 +422,7 @@ GitHub Actions chạy các lệnh trên sau mỗi lần push, và chạy cả `t
 │   ├── train.py                 # huấn luyện
 │   ├── metrics.py, evaluate.py  # chỉ số và đánh giá
 │   ├── figures.py               # vẽ hình
+│   ├── diagram.py, isometric.py # vẽ sơ đồ phối cảnh, xuất SVG
 │   ├── webassets.py             # dữ liệu cho web
 │   └── __main__.py              # lệnh pcbdefect
 ├── tests/                       # kiểm thử Python và JavaScript

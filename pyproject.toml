@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 dependencies = ["numpy", "pillow", "onnxruntime"]
 
 [project.optional-dependencies]
-train = ["ultralytics>=8.4", "onnx", "onnxslim", "matplotlib"]
+train = ["ultralytics>=8.4", "onnx", "onnxslim", "matplotlib", "uharfbuzz", "fonttools", "brotli"]
 dev = ["pytest", "ruff"]
 
 [project.scripts]
