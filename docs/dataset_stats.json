@@ -1,0 +1,57 @@
+{
+  "images": {
+    "test/ds": 2051,
+    "test/hri": 542,
+    "train/ds": 7397,
+    "train/hri": 3577,
+    "val/ds": 809,
+    "val/hri": 251
+  },
+  "defects": {
+    "train": {
+      "short": 1684,
+      "spur": 4259,
+      "spurious_copper": 2190,
+      "open_circuit": 2253,
+      "mouse_bite": 2604,
+      "hole_breakout": 2065,
+      "conductor_scratch": 1845,
+      "conductor_foreign_object": 1263,
+      "base_foreign_object": 1200,
+      "missing_hole": 834
+    },
+    "val": {
+      "short": 129,
+      "spur": 444,
+      "spurious_copper": 167,
+      "open_circuit": 191,
+      "mouse_bite": 283,
+      "hole_breakout": 210,
+      "conductor_scratch": 197,
+      "conductor_foreign_object": 145,
+      "base_foreign_object": 133,
+      "missing_hole": 55
+    },
+    "test": {
+      "short": 282,
+      "spur": 1055,
+      "spurious_copper": 408,
+      "open_circuit": 453,
+      "mouse_bite": 664,
+      "hole_breakout": 608,
+      "conductor_scratch": 448,
+      "conductor_foreign_object": 423,
+      "base_foreign_object": 346,
+      "missing_hole": 127
+    }
+  },
+  "near_duplicates_dropped": 2,
+  "hripcb_rotated_dropped": 660,
+  "hripcb_val_boards": [
+    "06"
+  ],
+  "hripcb_test_boards": [
+    "08",
+    "12"
+  ]
+}
