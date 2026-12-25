@@ -4,14 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pcbdefect"
-version = "3.2.0"
+version = "3.2.1"
 description = "Nhận dạng lỗi trên ảnh bo mạch in bằng YOLOv8"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["numpy", "pillow", "onnxruntime"]
 
 [project.optional-dependencies]
-train = ["ultralytics>=8.4", "onnx", "onnxslim", "matplotlib", "uharfbuzz", "fonttools", "brotli"]
+train = ["ultralytics>=8.4", "onnx", "onnxslim"]
+notebook = ["matplotlib", "seaborn", "pandas", "jupyter"]
 dev = ["pytest", "ruff"]
 
 [project.scripts]

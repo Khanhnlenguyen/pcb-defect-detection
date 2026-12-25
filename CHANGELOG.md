@@ -1,5 +1,15 @@
 # Nhật ký thay đổi
 
+## 3.2.1 (25/12/2026)
+
+Mô hình và số liệu giữ nguyên như bản 3.2.0.
+
+- `notebooks/bao_cao_ket_qua.ipynb` được viết lại: chấm lại mô hình trên tập kiểm tra và tự vẽ mọi biểu đồ trong README bằng Matplotlib và seaborn. Trước đây notebook chỉ nhúng hình có sẵn.
+- Thay các sơ đồ phối cảnh bằng hình ghép từ ảnh thật, bảng và danh sách. Bỏ mã vẽ cũ và lệnh `pcbdefect figures`.
+- Thêm log huấn luyện của giai đoạn 3 và 4 trên CPU vào `docs/cpu`.
+- Thay các hình trong slide báo cáo bằng hình mới.
+- Sửa số ảnh bị loại khi làm sạch dữ liệu: 13.778, trước đây ghi thiếu 1.
+
 ## 3.2.0 (25/12/2026)
 
 **Mô hình**

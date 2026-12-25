@@ -39,12 +39,6 @@ def main(argv: list[str] | None = None) -> None:
     e.add_argument("--model", type=Path)
     e.add_argument("--out", type=Path, default=Path("docs/metrics.json"))
 
-    f = sub.add_parser("figures", help="vẽ các hình trong docs/images")
-    f.add_argument("--data", type=Path, default=Path("data/pcb10"))
-    f.add_argument("--raw", type=Path, default=Path("."))
-    f.add_argument("--docs", type=Path, default=Path("docs"))
-    f.add_argument("--runs", type=Path, nargs="*", default=[], help="các thư mục kết quả huấn luyện, theo thứ tự")
-
     w = sub.add_parser("webassets", help="tạo ảnh mẫu và số liệu cho web/")
     w.add_argument("--data", type=Path, default=Path("data/pcb10"))
     w.add_argument("--web", type=Path, default=Path("web"))
@@ -85,10 +79,6 @@ def main(argv: list[str] | None = None) -> None:
         from .infer import DEFAULT_MODEL
 
         run(a.data, a.model or DEFAULT_MODEL, a.out)
-    elif a.command == "figures":
-        from .figures import run as run_figures
-
-        run_figures(a.data, a.raw, a.docs, a.runs)
     elif a.command == "webassets":
         from .webassets import main as build
 
