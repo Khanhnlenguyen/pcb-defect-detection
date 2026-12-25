@@ -138,3 +138,26 @@ def test_prepare_builds_all_splits(tmp_path):
         labels = {p.stem for p in (tmp_path / "out" / split / "labels").iterdir()}
         assert images and images == labels
     assert {p.stem[:2] for p in (tmp_path / "out/boards/test/images").iterdir()} == {"08"}
+
+
+def test_recall_by_size_counts_only_correct_class():
+    from pcbdefect.metrics import recall_by_size
+
+    truth = np.array([[0, 0, 10, 10, 1], [50, 50, 80, 80, 2]], float)
+    pred = np.array([[0, 0, 10, 10, 0.9, 1], [50, 50, 80, 80, 0.9, 3], [51, 50, 80, 80, 0.2, 2]], float)
+    small, *_, big, _ = recall_by_size([(pred, truth)], conf=0.25)
+    assert (small["n"], small["found"]) == (1, 1)
+    assert (big["n"], big["found"]) == (1, 0)
+
+
+def test_bootstrap_gain_needs_a_real_difference():
+    from pcbdefect.metrics import bootstrap_gain
+
+    truth = np.array([[0, 0, 10, 10, 0]], float)
+    right, wrong = np.array([[0, 0, 10, 10, 0.9, 0]], float), np.array([[50, 50, 60, 60, 0.9, 0]], float)
+    good = [(right, truth)] * 30
+    bad = [(right if i % 2 else wrong, truth) for i in range(30)]
+    low, high = bootstrap_gain(good, bad, 1, rounds=200)
+    assert low > 0.1 and high < 0.9
+    low, high = bootstrap_gain(bad, bad, 1, rounds=200)
+    assert low == high == 0

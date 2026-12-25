@@ -1,5 +1,29 @@
 # Nhật ký thay đổi
 
+## 3.2.0 (25/12/2026)
+
+**Mô hình**
+- Huấn luyện lại YOLOv8n (150 epoch) và YOLOv8s (80 epoch) trên GPU của Kaggle, notebook giữ nguyên kết quả đã chạy.
+- Ảnh cận cảnh chuyển sang mô hình học trên GPU: mAP@0.5 trên tập kiểm tra tăng từ 0,798 lên 0,821, mAP@0.5:0.95 từ 0,422 lên 0,456.
+- Ảnh cả bo khi quét kỹ giữ mô hình cũ (0,956), vì phần hơn của mô hình mới trên validation chưa vượt qua sai số.
+- Quy tắc chọn mô hình dựa trên bootstrap theo cặp, ghi trong `docs/selection.json`.
+- Trọng số ONNX lưu ở 16 bit: hai mô hình gộp lại 12,8 MB, xấp xỉ một mô hình trước đây. Điểm số không đổi.
+- Đánh giá thêm tỉ lệ tìm được theo kích thước lỗi.
+
+**Web**
+- Trang được đăng lên GitHub Pages sau mỗi lần push, bản Netlify vẫn giữ.
+- Service worker tự thêm hai header để WebAssembly chạy đa luồng ở nơi không cho đặt header.
+
+**Mã nguồn**
+- `train_gpu.bat` được viết lại và chạy thử trên máy Windows của GitHub Actions sau mỗi lần push.
+- `pcbdefect export` nhận nhiều mô hình, `pcbdefect evaluate` tự chọn mô hình cho từng kiểu ảnh trên validation.
+
+**Tài liệu**
+- Vẽ lại sơ đồ phương pháp theo lối phối cảnh, dùng ảnh thật của từng bước.
+- Thêm sơ đồ dòng dữ liệu, bên trong mạng, đường đi khi quét, cách chấm điểm và kiến trúc trang web.
+- Thêm bản đồ lỗi trên mười mẫu bo, đường học trên GPU, so sánh các phương án và ảnh hưởng của kích thước lỗi.
+- Biểu đồ dùng chung màu và phông chữ với trang web. Slide và notebook báo cáo cập nhật theo.
+
 ## 3.1.0 (24/12/2026)
 
 Mô hình và số liệu giữ nguyên như bản 3.0.0. Bản này chỉ thay đổi ứng dụng web và tài liệu.
@@ -16,7 +40,6 @@ Mô hình và số liệu giữ nguyên như bản 3.0.0. Bản này chỉ thay 
 
 **Tài liệu**
 - Thêm `CITATION.cff`, hình mới trong README và slide.
-- Vẽ lại sơ đồ phương pháp theo lối phối cảnh, dùng ảnh thật của từng bước. Thêm sơ đồ dòng dữ liệu và bên trong mạng.
 
 ## 3.0.0 (24/12/2026)
 

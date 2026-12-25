@@ -6,7 +6,7 @@
 
 **Tìm vị trí và gọi tên 10 loại lỗi trên bo mạch in bằng YOLOv8, chạy ngay trên trình duyệt**
 
-[![Web](https://img.shields.io/badge/web-dùng_thử-0b4731?logo=netlify&logoColor=white)](https://pcb-defect-detection.netlify.app)
+[![Web](https://img.shields.io/badge/web-dùng_thử-0b4731?logo=githubpages&logoColor=white)](https://khanhnlenguyen.github.io/pcb-defect-detection/)
 [![Kiểm thử](https://github.com/Khanhnlenguyen/pcb-defect-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/Khanhnlenguyen/pcb-defect-detection/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-huấn_luyện-EE4C2C?logo=pytorch&logoColor=white)
@@ -15,7 +15,7 @@
 
 Đồ án môn Học sâu, Nhóm 08, lớp DHKHMT19A, Trường Đại học Công nghiệp TP.HCM
 
-[**Dùng thử web**](https://pcb-defect-detection.netlify.app) &nbsp;|&nbsp; [**Slide báo cáo**](bao-cao/Nhom08_BaoCaoCapNhat.pptx) &nbsp;|&nbsp; [**Notebook kết quả**](notebooks/bao_cao_ket_qua.ipynb) &nbsp;|&nbsp; [Model card](MODEL_CARD.md) &nbsp;|&nbsp; [Nhật ký thay đổi](CHANGELOG.md)
+[**Dùng thử web**](https://khanhnlenguyen.github.io/pcb-defect-detection/) &nbsp;|&nbsp; [**Slide báo cáo**](bao-cao/Nhom08_BaoCaoCapNhat.pptx) &nbsp;|&nbsp; [**Notebook kết quả**](notebooks/bao_cao_ket_qua.ipynb) &nbsp;|&nbsp; [Model card](MODEL_CARD.md) &nbsp;|&nbsp; [Nhật ký thay đổi](CHANGELOG.md)
 
 <img src="docs/images/web_demo.gif" alt="Web quét một bo mạch, phóng tới lỗi, xem 3D, chơi Thử mắt và mở thư viện lỗi" width="92%">
 <br><em>Quay từ trang thật, đoạn quét được tua nhanh</em>
@@ -41,7 +41,7 @@
 
 | Tập kiểm tra | Ảnh | Lỗi | mAP@0.5 | mAP@0.5:0.95 | Precision | Recall | F1 |
 |:---|---:|---:|:---:|:---:|:---:|:---:|:---:|
-| **Ảnh cận cảnh** (DsPCBSD+, 9 lớp) | 2.051 | 4.092 | **0,80** | 0,42 | 0,78 | 0,75 | 0,76 |
+| **Ảnh cận cảnh** (DsPCBSD+, 9 lớp) | 2.051 | 4.092 | **0,82** | 0,46 | 0,78 | 0,79 | 0,78 |
 | **Ảnh cả bo** (HRIPCB, 6 lớp, bo chưa từng thấy) | 120 | 601 | **0,96** | 0,50 | 0,85 | 0,94 | 0,89 |
 
 Chỉ số là trung bình theo lớp. Precision, recall và F1 đo ở ngưỡng tin cậy 0,25 (cận cảnh) và 0,475 (cả bo). Hai ngưỡng này được chọn trên tập validation, không nhìn vào tập kiểm tra. Số liệu đầy đủ nằm trong [`docs/metrics.json`](docs/metrics.json).
@@ -50,6 +50,7 @@ Chỉ số là trung bình theo lớp. Precision, recall và F1 đo ở ngưỡn
 - **Dữ liệu được kiểm tra lại từ đầu**: sửa bảng tên lớp bị gán sai, bỏ thư mục ảnh trùng, bỏ 660 ảnh có nhãn lệch.
 - **Tập kiểm tra tách biệt**: không trùng ảnh gốc với tập huấn luyện, ảnh cả bo được chia theo mẫu bo.
 - **Quét cửa sổ trượt và nhìn bốn lần** để bắt được các vết lỗi chỉ rộng hơn chục pixel.
+- **Huấn luyện trên cả CPU lẫn GPU**, so ba mô hình, chỉ thay mô hình đang dùng khi validation cho thấy phần hơn là thật.
 - **Ứng dụng web không cần máy chủ**: có phán định đạt hay loại, kiểm tra hàng loạt, in phiếu kiểm tra, xem 3D, trình chiếu và trò chơi thi tìm lỗi với mô hình.
 
 ## 2. Bài toán và 10 loại lỗi
@@ -141,14 +142,17 @@ Phiên bản này bỏ hẳn `PCB/` và chia lại từ đầu. Trong 24.726 ả
 
 Chia theo mẫu bo thay vì theo ảnh giúp phép đo trả lời đúng câu hỏi cần biết: mô hình làm việc ra sao trên một bo mạch nó chưa từng thấy.
 
+<div align="center"><img src="docs/images/board_map.jpg" alt="Mười mẫu bo của HRIPCB, mỗi chấm vàng là một lỗi, viền cho biết bo thuộc tập nào" width="100%">
+<br><em>Mỗi chấm vàng là vị trí một lỗi, gộp từ mọi ảnh của cùng mẫu bo. Bảy bo để học, một bo để chọn mô hình, hai bo chỉ dùng để chấm.</em></div>
+
 ## 4. Phương pháp
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pcb-pipeline-dark.svg">
-  <img src="docs/pcb-pipeline.svg" alt="Sáu bước: hai bộ dữ liệu, thống nhất 10 lớp, loại ảnh trùng và chia theo bo, cắt ô 226 x 226, huấn luyện YOLOv8n bốn giai đoạn, xuất ONNX và đưa lên web" width="100%">
+  <img src="docs/pcb-pipeline.svg" alt="Sáu bước: hai bộ dữ liệu, thống nhất 10 lớp, loại ảnh trùng và chia theo bo, cắt ô 226 x 226, huấn luyện YOLOv8n, xuất ONNX và đưa lên web" width="100%">
 </picture>
 
-Mọi hình trong sơ đồ là ảnh thật của dự án. Ba lớp xanh ở bước 5 là phản ứng của mạng với đúng ô ảnh nằm dưới. Các cột đỏ ở bước 6 là năm vết đứt mô hình tìm được trên bo 12, bo không có trong tập huấn luyện; cột càng cao thì độ tin cậy càng lớn.
+Mọi hình trong sơ đồ là ảnh thật của dự án. Ba lớp xanh ở bước 5 là phản ứng của mạng với đúng ô ảnh nằm dưới. Các cột đỏ ở bước 6 là những vết đứt mô hình tìm được trên bo 12, bo không có trong tập huấn luyện; cột càng cao thì độ tin cậy càng lớn.
 
 ### 4.1. Mô hình
 
@@ -162,16 +166,16 @@ YOLOv8n [2] kế thừa ý tưởng một giai đoạn của YOLO [1]: một l�
 | Tăng cường | Mosaic, lật ngang, lật dọc, dịch, đổi tỉ lệ, đổi màu | [11] |
 | Khởi tạo | Trọng số huấn luyện trước trên COCO | [3], [12] |
 
-Hình dưới cho thấy mạng nhìn một ảnh cận cảnh ra sao. Tầng 2 bắt các cạnh của đường mạch, tầng 4 và 6 sáng lên ở đúng chỗ có dị vật, tầng 9 chỉ còn 13×13 ô nhưng mỗi ô nhìn được cả một vùng rộng.
+Hình dưới cho thấy mạng nhìn một ảnh cận cảnh ra sao. Tầng 2 bắt các cạnh của đường mạch, tầng 4 và 6 sáng lên ở đúng năm chỗ mạch bị đứt, tầng 9 chỉ còn 13×13 ô nhưng mỗi ô nhìn được cả một vùng rộng.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/network-dark.svg">
-  <img src="docs/network.svg" alt="Ảnh vào, bản đồ kích hoạt của bốn tầng, và kết quả có ba khung lỗi" width="100%">
+  <img src="docs/network.svg" alt="Ảnh vào, bản đồ kích hoạt của bốn tầng, và kết quả với các khung lỗi" width="100%">
 </picture>
 
 ### 4.2. Cắt ô cho ảnh cả bo
 
-Lỗi trong ảnh cả bo nhỏ hơn nhiều so với cả ảnh. Theo ý tưởng của SAHI [14], ảnh được đưa về 640×640 rồi chia thành 16 ô 226×226 chồng nhau 25%. Mỗi ô có cùng tỉ lệ với ảnh DsPCBSD+, nhờ vậy một mô hình dùng được cho cả hai loại ảnh.
+Lỗi trong ảnh cả bo nhỏ hơn nhiều so với cả ảnh. Theo ý tưởng của SAHI [14], ảnh được đưa về 640×640 rồi chia thành 16 ô 226×226 chồng nhau 25%. Mỗi ô có cùng tỉ lệ với ảnh DsPCBSD+, nhờ vậy mô hình học được từ cả hai bộ dữ liệu cùng lúc.
 
 <div align="center"><img src="docs/images/sliding_window.jpg" alt="Ba bước: chia ô, nhận dạng từng ô phóng to, gộp kết quả" width="100%"></div>
 
@@ -183,13 +187,24 @@ Lỗi trong ảnh cả bo nhỏ hơn nhiều so với cả ảnh. Theo ý tưở
 
 | mAP@0.5 trên tập kiểm tra | Quét nhanh (1 lần) | Quét kỹ (4 lần) | Tăng thêm |
 |:---|:---:|:---:|:---:|
-| Ảnh cận cảnh | 0,763 | **0,798** | 3,5 điểm |
-| Ảnh cả bo | 0,930 | **0,956** | 2,6 điểm |
+| Ảnh cận cảnh | 0,796 | **0,821** | 2,5 điểm |
+| Ảnh cả bo | 0,923 | **0,956** | 3,3 điểm |
+
+### 4.4. Cả quy trình quét
+
+Hai kiểu ảnh đi qua cùng một đoạn mã, chỉ khác bước cắt ô và mô hình được dùng. Sơ đồ vẽ chế độ quét kỹ, cách chọn mô hình nằm ở [mục 5.3](#53-mỗi-kiểu-ảnh-dùng-mô-hình-nào).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/scan-dark.svg">
+  <img src="docs/scan.svg" alt="Ảnh cận cảnh đi thẳng vào bốn hướng nhìn và mô hình 1, ảnh cả bo được cắt 16 ô rồi vào mô hình 2, sau đó gộp khung" width="100%">
+</picture>
 
 ## 5. Huấn luyện
 
 <div align="center"><img src="docs/images/augmentation.jpg" alt="Các ảnh huấn luyện sau khi ghép mosaic, lật và đổi màu" width="88%">
 <br><em>Một phần batch huấn luyện sau khi tăng cường. Số trên khung là ID lớp.</em></div>
+
+### 5.1. Bốn giai đoạn trên CPU
 
 | Giai đoạn | Epoch | Kích thước ảnh | Tốc độ học đầu | Ghi chú |
 |:---:|:---:|:---:|:---:|:---|
@@ -198,45 +213,96 @@ Lỗi trong ảnh cả bo nhỏ hơn nhiều so với cả ảnh. Theo ý tưở
 | 3 | 8 | 320×320 | 0,0008 | Học lại với nhãn HRIPCB đã sửa |
 | 4 | 6 | 416×416 | 0,0006 | Tăng độ phân giải lần cuối |
 
+Giai đoạn sau học tiếp từ trọng số tốt nhất của giai đoạn trước. Toàn bộ chạy trên 2 nhân CPU, tổng cộng khoảng 5,3 giờ. Phép tính bfloat16 (`--cpu-bf16`) giúp mỗi epoch nhanh hơn trên CPU có hỗ trợ.
+
 <div align="center"><img src="docs/images/training_curves.png" alt="Loss và mAP qua các epoch của mọi giai đoạn" width="100%">
 <br><em>Đường nét đứt là ranh giới giữa các giai đoạn. Từ giai đoạn 3, validation dùng nhãn HRIPCB đã sửa.</em></div>
 
-Biểu đồ dưới chấm lại mô hình cuối mỗi giai đoạn trên **cùng một tập kiểm tra** với nhãn đúng, để thấy mỗi bước đóng góp bao nhiêu:
+### 5.2. Học lại từ đầu trên GPU
 
-<div align="center"><img src="docs/images/progress.png" alt="mAP@0.5 của từng giai đoạn trên hai tập kiểm tra" width="100%"></div>
+Khi quy trình đã ổn định, nhóm huấn luyện lại hai mô hình từ trọng số COCO trên Kaggle, mỗi mô hình một GPU T4, cùng dữ liệu và cùng cách chia tập. Notebook [`train_gpu.ipynb`](notebooks/train_gpu.ipynb) còn nguyên kết quả của lần chạy này.
 
-Trước khi đo trên tập kiểm tra, các phương án được so với nhau trên **validation** để chọn ra một bản duy nhất:
+<div align="center"><img src="docs/images/gpu_curves.png" alt="mAP theo epoch, mAP theo thời gian và box loss của YOLOv8n và YOLOv8s" width="100%">
+<br><em>Đo trên validation. Chấm tròn là epoch có mAP@0.5 cao nhất.</em></div>
 
-| Phương án (mAP@0.5 trên validation) | Cận cảnh, quét nhanh | Cận cảnh, quét kỹ | Cả bo, quét nhanh | Cả bo, quét kỹ |
-|:---|:---:|:---:|:---:|:---:|
-| Giai đoạn 3, ảnh 320 px | 0,730 | 0,763 | 0,828 | 0,881 |
-| **Giai đoạn 4, ảnh 416 px (được chọn)** | 0,734 | **0,766** | 0,867 | **0,928** |
-| Trung bình trọng số hai giai đoạn [27], ảnh 416 px | **0,737** | 0,764 | **0,901** | 0,925 |
+| | YOLOv8n trên CPU | YOLOv8n trên GPU | YOLOv8s trên GPU |
+|:---|:---:|:---:|:---:|
+| Đầu vào | 416×416 | 416×416 | 640×640 |
+| Số tham số | 3,0 triệu | 3,0 triệu | 11,1 triệu |
+| Phép tính cho mỗi ô ảnh | 3,5 GFLOPs | 3,5 GFLOPs | 28,7 GFLOPs |
+| Epoch | 37 | 150 | 80 |
+| Thời gian | 5,3 giờ | 2,6 giờ | 3,4 giờ |
+| mAP@0.5 cận cảnh, quét kỹ | 0,798 | 0,821 | 0,823 |
+| mAP@0.5 cả bo, quét kỹ | 0,956 | 0,937 | 0,973 |
 
-Trung bình trọng số giúp chế độ quét nhanh tốt hơn hẳn trên ảnh cả bo, nhưng ở chế độ quét kỹ (mặc định) thì không hơn, nên nhóm giữ bản giai đoạn 4 cho đơn giản.
+- **Mô hình lớn gấp gần 4 lần chỉ hơn 0,2 điểm trên ảnh cận cảnh.** Loss trên validation ngừng giảm từ khoảng epoch 60 trong khi loss huấn luyện vẫn giảm. Với loại ảnh này, thêm dữ liệu có lẽ giúp nhiều hơn tăng kích thước mô hình.
+- **Học lâu hơn không phải lúc nào cũng tốt.** Bản GPU của YOLOv8n hơn bản CPU 2,3 điểm trên ảnh cận cảnh, nhưng kém 1,9 điểm trên hai mẫu bo lạ.
+- **YOLOv8s tốt nhất trên bo lạ**, đổi lại cần gấp khoảng 8 lần phép tính nên quá chậm cho trình duyệt. Trọng số của nó có sẵn ở [`weights/yolov8s_640.pt`](weights/yolov8s_640.pt).
 
-Toàn bộ quá trình chạy trên 2 nhân CPU, tổng cộng khoảng 5,3 giờ. Phép tính bfloat16 (`--cpu-bf16`) giúp mỗi epoch nhanh hơn trên CPU có hỗ trợ.
+### 5.3. Mỗi kiểu ảnh dùng mô hình nào
+
+Trang web tải được cả hai bản YOLOv8n, nên nhóm đo ba phương án trên **validation**: chỉ dùng mô hình 2 (bản CPU, đang dùng từ phiên bản 3), chỉ dùng mô hình 1 (bản GPU), và chia bốn hướng nhìn cho cả hai rồi gộp. Số phép tính của ba phương án bằng nhau.
+
+Mô hình đang dùng chỉ bị thay khi có bằng chứng rõ. Nhóm bốc lại ngẫu nhiên các ảnh validation 2.000 lần (bootstrap theo cặp [28]) và yêu cầu khoảng 95% của phần hơn nằm trọn trên 0:
+
+| mAP@0.5 trên validation | Mô hình 2 (đang dùng) | Mô hình 1 | Phối hợp |
+|:---|:---:|:---:|:---:|
+| Ảnh cận cảnh, quét kỹ | 0,766 | **0,811** (+2,8 đến +5,9) | 0,807 (+3,0 đến +5,1) |
+| Ảnh cận cảnh, quét nhanh | 0,734 | **0,775** (+2,0 đến +5,9) | – |
+| Ảnh cả bo, quét kỹ | **0,928** | 0,945 (−0,3 đến +4,1) | 0,944 (−0,1 đến +3,4) |
+| Ảnh cả bo, quét nhanh | 0,867 | **0,930** (+3,0 đến +9,5) | – |
+
+Trong ngoặc là khoảng 95% của phần hơn so với mô hình 2, tính bằng điểm. In đậm là phương án được chọn, ghi trong [`config.json`](web/model/config.json).
+
+- **Ảnh cận cảnh chuyển sang mô hình 1.** Phần hơn rõ ràng ở cả hai chế độ quét.
+- **Ảnh cả bo khi quét kỹ vẫn giữ mô hình 2.** Hai phương án kia có điểm cao hơn trên bo 06, nhưng validation chỉ có một mẫu bo với 302 lỗi nên phần hơn chưa vượt qua sai số. Trên hai mẫu bo của tập kiểm tra, mô hình 1 đạt 0,937, thấp hơn 0,956 của mô hình 2.
+
+> [!NOTE]
+> Notebook trên Kaggle in sẵn điểm kiểm tra của từng mô hình riêng lẻ, nên khi đặt ra quy tắc trên, nhóm đã thấy các số đó. Vì vậy điểm ảnh cả bo có thể hơi lạc quan.
+
+So trên tập kiểm tra, bộ hai mô hình gần bằng YOLOv8s ở ảnh cận cảnh và kém 1,7 điểm ở ảnh cả bo, nhưng chỉ cần khoảng một phần tám số phép tính:
+
+<div align="center"><img src="docs/images/candidates.png" alt="mAP@0.5 của bốn phương án trên hai tập kiểm tra" width="100%"></div>
+
+Để cả hai mô hình vừa với một trang web, trọng số được lưu ở 16 bit thay vì 32 bit. Hai file cộng lại 12,8 MB, xấp xỉ một file trước đây, và điểm số không đổi. Trung bình trọng số của hai giai đoạn CPU [27] cũng đã được thử, nhưng không hơn khi quét kỹ (0,925 so với 0,928 trên validation ảnh cả bo).
+
+### 5.4. Mỗi bước đóng góp bao nhiêu
+
+Biểu đồ dưới chấm lại mô hình sau mỗi bước trên **cùng một tập kiểm tra** với nhãn đúng:
+
+<div align="center"><img src="docs/images/progress.png" alt="mAP@0.5 của từng bước trên hai tập kiểm tra" width="100%"></div>
 
 ## 6. Kết quả
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/scoring-dark.svg">
+  <img src="docs/scoring.svg" alt="Khung dự đoán được tính là đúng khi IoU từ 0,5. Precision là tỉ lệ khung đúng, recall là tỉ lệ lỗi tìm được" width="100%">
+</picture>
+
+<div align="center"><em>Cách chấm điểm. Hai con số bên phải đo trên ảnh cận cảnh, lấy trung bình theo loại lỗi. AP@0.5 của một loại là diện tích dưới đường precision và recall của loại đó.</em></div>
 
 ### 6.1. Độ chính xác từng loại lỗi
 
 <div align="center"><img src="docs/images/ap_per_class.png" alt="AP@0.5 của từng loại lỗi ở hai tập kiểm tra" width="100%"></div>
 
-Ba loại dễ nhận nhất là lệch lỗ khoan (0,97), chập mạch (0,88) và đứt mạch (0,86). Ba loại khó nhất là dị vật trên mạch (0,68), xước đường mạch (0,71) và gai đồng (0,73): vết lỗi thường nhỏ, mờ hoặc ranh giới với loại khác không rõ.
+Ba loại dễ nhận nhất là lệch lỗ khoan (0,98), chập mạch (0,90) và dị vật trên nền (0,87). Ba loại khó nhất là dị vật trên mạch (0,70), xước đường mạch (0,74) và mẻ cạnh mạch (0,77): vết lỗi thường nhỏ, mờ hoặc ranh giới với loại khác không rõ.
 
 | Loại lỗi | Số lỗi | AP@0.5 | AP@0.5:0.95 | Precision | Recall | AP@0.5 trên ảnh cả bo |
 |:---|---:|:---:|:---:|:---:|:---:|:---:|
-| Lệch lỗ khoan (`hole_breakout`) | 608 | **0,97** | 0,79 | 0,84 | 0,97 | – |
-| Chập mạch (`short`) | 169 | **0,88** | 0,48 | 0,83 | 0,82 | 0,96 |
-| Đứt mạch (`open_circuit`) | 338 | **0,86** | 0,42 | 0,77 | 0,83 | 0,99 |
-| Dị vật trên nền (`base_foreign_object`) | 346 | **0,85** | 0,38 | 0,78 | 0,86 | – |
-| Đồng dư (`spurious_copper`) | 285 | **0,77** | 0,39 | 0,79 | 0,73 | 0,98 |
-| Mẻ cạnh mạch (`mouse_bite`) | 546 | **0,73** | 0,29 | 0,77 | 0,66 | 0,98 |
-| Gai đồng (`spur`) | 929 | **0,73** | 0,28 | 0,79 | 0,64 | 0,94 |
-| Xước đường mạch (`conductor_scratch`) | 448 | **0,71** | 0,42 | 0,71 | 0,65 | – |
-| Dị vật trên mạch (`conductor_foreign_object`) | 423 | **0,68** | 0,34 | 0,74 | 0,58 | – |
+| Lệch lỗ khoan (`hole_breakout`) | 608 | **0,98** | 0,81 | 0,86 | 0,97 | – |
+| Chập mạch (`short`) | 169 | **0,90** | 0,52 | 0,85 | 0,89 | 0,96 |
+| Dị vật trên nền (`base_foreign_object`) | 346 | **0,87** | 0,41 | 0,82 | 0,87 | – |
+| Đứt mạch (`open_circuit`) | 338 | **0,85** | 0,45 | 0,72 | 0,86 | 0,99 |
+| Đồng dư (`spurious_copper`) | 285 | **0,80** | 0,43 | 0,77 | 0,79 | 0,98 |
+| Gai đồng (`spur`) | 929 | **0,78** | 0,32 | 0,78 | 0,71 | 0,94 |
+| Mẻ cạnh mạch (`mouse_bite`) | 546 | **0,77** | 0,32 | 0,81 | 0,73 | 0,98 |
+| Xước đường mạch (`conductor_scratch`) | 448 | **0,74** | 0,46 | 0,68 | 0,71 | – |
+| Dị vật trên mạch (`conductor_foreign_object`) | 423 | **0,70** | 0,39 | 0,70 | 0,61 | – |
 | Thiếu lỗ (`missing_hole`) | – | – | – | – | – | 0,89 |
+
+Kích thước lỗi cũng ảnh hưởng rõ. Mô hình tìm được 87% số lỗi trên 40 pixel, nhưng chỉ 54% số lỗi dưới 12 pixel.
+
+<div align="center"><img src="docs/images/recall_by_size.png" alt="Tỉ lệ lỗi tìm được, chia theo năm khoảng kích thước" width="82%"></div>
 
 ### 6.2. Đường precision và recall
 
@@ -279,28 +345,34 @@ Cả bảng đo trên cùng 2.051 ảnh valid chính thức của DsPCBSD+:
 | Co-DETR, đầu vào 1333×800 | 0,848 | 0,492 | Tác giả bộ dữ liệu [16] |
 | RT-DETR | 0,848 | 0,492 | Wang và cộng sự [22] |
 | YOLOv8s | 0,841 | 0,507 | Wang và cộng sự [22] |
-| **YOLOv8n của nhóm, đầu vào 416×416** | **0,798** | **0,421** | Tự đo |
+| **YOLOv8n của nhóm, đầu vào 416×416** | **0,821** | **0,456** | Tự đo |
+| YOLOv8s của nhóm, đầu vào 640×640 | 0,823 | 0,456 | Tự đo |
 
-Mô hình của nhóm thấp hơn các mô hình trên. Đó là bản nhỏ nhất của YOLOv8, đầu vào nhỏ hơn và chỉ học vài giờ trên CPU. Đổi lại, nó chạy được trong trình duyệt điện thoại. Cách tính điểm của mỗi nhóm có thể khác nhau đôi chút, nên bảng này chỉ cho biết còn cách bao xa. File [`scripts/train_gpu.bat`](scripts/train_gpu.bat) đã sẵn sàng để huấn luyện YOLOv8s trên máy có GPU.
+Mô hình của nhóm thấp hơn các mô hình trên từ 2 đến 3 điểm. YOLOv8s do nhóm huấn luyện cũng dừng ở mức gần đó, nên khoảng cách còn lại có lẽ đến từ cách huấn luyện và cách tính điểm của mỗi nhóm hơn là từ kích thước mô hình. Bảng này chỉ cho biết còn cách bao xa. Đổi lại, mô hình đang dùng chạy được trong trình duyệt điện thoại.
 
 ### 6.9. So với báo cáo lần 1
 
 | ID | Tên trong báo cáo lần 1 | Lỗi thật sự | AP@0.5 lần 1 | AP@0.5 hiện tại |
 |:---:|:---|:---|:---:|:---:|
-| 0 | `missing_hole` | `short` (chập mạch) | 0,77 | 0,88 |
-| 1 | `mouse_bite` | `spur` (gai đồng) | 0,58 | 0,73 |
-| 2 | `open_circuit` | `spurious_copper` (đồng dư) | 0,72 | 0,77 |
-| 3 | `short_circuit` | `open_circuit` (đứt mạch) | 0,75 | 0,86 |
-| 4 | `spur` | `mouse_bite` (mẻ cạnh mạch) | 0,64 | 0,73 |
-| 5 | `spurious_copper` | `hole_breakout` (lệch lỗ khoan) | 0,93 | 0,97 |
+| 0 | `missing_hole` | `short` (chập mạch) | 0,77 | 0,90 |
+| 1 | `mouse_bite` | `spur` (gai đồng) | 0,58 | 0,78 |
+| 2 | `open_circuit` | `spurious_copper` (đồng dư) | 0,72 | 0,80 |
+| 3 | `short_circuit` | `open_circuit` (đứt mạch) | 0,75 | 0,85 |
+| 4 | `spur` | `mouse_bite` (mẻ cạnh mạch) | 0,64 | 0,77 |
+| 5 | `spurious_copper` | `hole_breakout` (lệch lỗ khoan) | 0,93 | 0,98 |
 
 Hai cột AP đo trên hai tập ảnh khác nhau nên chỉ để tham khảo.
 
 ## 7. Ứng dụng web
 
-**Dùng thử: [pcb-defect-detection.netlify.app](https://pcb-defect-detection.netlify.app)**
+**Dùng thử: [khanhnlenguyen.github.io/pcb-defect-detection](https://khanhnlenguyen.github.io/pcb-defect-detection/)**
 
-Mô hình được tải về một lần rồi chạy bằng WebAssembly ngay trong trình duyệt. Ảnh không gửi lên máy chủ nào, và trang vẫn dùng được khi mất mạng.
+Mô hình được tải về một lần rồi chạy bằng WebAssembly ngay trong trình duyệt [26]. Ảnh không gửi lên máy chủ nào, và trang vẫn dùng được khi mất mạng.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/webapp-dark.svg">
+  <img src="docs/webapp.svg" alt="Ảnh đi từ giao diện sang Web Worker để cắt ô, nhận dạng, gộp khung rồi về phán định; máy chủ chỉ gửi tệp tĩnh" width="100%">
+</picture>
 
 <div align="center"><img src="docs/images/web_inspect.png" alt="Màn hình kiểm tra: ảnh bo mạch với các khung lỗi, phán định và danh sách lỗi bên phải" width="100%"></div>
 
@@ -349,7 +421,7 @@ python -m http.server 8000 --directory web
 # mở http://localhost:8000
 ```
 
-Bản trực tuyến đặt trên Netlify, cấu hình trong [`netlify.toml`](netlify.toml). Muốn trang tự cập nhật sau mỗi lần push, vào Netlify và nối dự án với repo này.
+GitHub Actions đăng thư mục `web/` lên GitHub Pages sau mỗi lần push có thay đổi, xem [`pages.yml`](.github/workflows/pages.yml). WebAssembly đa luồng cần hai header mà GitHub Pages không cho đặt, nên service worker tự thêm chúng từ lần mở thứ hai. Trang cũng chạy được trên Netlify với cấu hình ở [`netlify.toml`](netlify.toml), bản đặt tại [pcb-defect-detection.netlify.app](https://pcb-defect-detection.netlify.app) có thể cập nhật chậm hơn.
 
 ## 8. Cài đặt và chạy lại
 
@@ -376,10 +448,10 @@ Tải dữ liệu ở [mục 3.1](#31-nguồn-dữ-liệu), đặt `DSPCBSD/` v�
 pip install -e ".[train]"
 pcbdefect prepare --raw . --out data/pcb10          # làm sạch, chia tập, cắt ô
 pcbdefect train --epochs 30 --imgsz 320             # huấn luyện
-pcbdefect export runs/pcb10/weights/best.pt --imgsz 320
+pcbdefect export runs/pcb10/weights/best.pt --imgsz 320   # nhận được nhiều file .pt cùng lúc
 pcbdefect evaluate                                  # chọn ngưỡng, đo trên tập kiểm tra
 pcbdefect figures                                   # vẽ các hình trong docs/images
-python -m pcbdefect.diagram                         # vẽ ba sơ đồ SVG trong docs
+python -m pcbdefect.diagram                         # vẽ các sơ đồ SVG trong docs
 pcbdefect webassets                                 # cập nhật ảnh mẫu và số liệu cho web
 ```
 
@@ -397,7 +469,7 @@ pytest -q
 node --test tests/detector.test.mjs
 ```
 
-GitHub Actions chạy các lệnh trên sau mỗi lần push, và chạy cả `train_gpu.bat` trên một máy Windows với bộ dữ liệu giả. Bản Python và bản JavaScript dùng chung một thuật toán và đã được đối chiếu trên 45 ảnh mẫu: 119 trên 120 khung trùng nhau về lớp và vị trí (IoU từ 0,8), điểm tin cậy chênh trung bình 0,003.
+GitHub Actions chạy các lệnh trên sau mỗi lần push, và chạy cả `train_gpu.bat` trên một máy Windows với bộ dữ liệu giả. Bản Python và bản JavaScript dùng chung một thuật toán và đã được đối chiếu trên 45 ảnh mẫu: 123 trên 124 khung trùng nhau về lớp và vị trí (IoU từ 0,8), điểm tin cậy chênh trung bình 0,003.
 
 ## 9. Cấu trúc thư mục
 
@@ -407,12 +479,17 @@ GitHub Actions chạy các lệnh trên sau mỗi lần push, và chạy cả `t
 │   ├── images/                  # hình trong README
 │   ├── pcb-pipeline*.svg        # sơ đồ phương pháp, bản sáng và tối
 │   ├── network*.svg             # bên trong mạng
+│   ├── scan*.svg                # đường đi của ảnh khi quét
 │   ├── dataflow*.svg            # dòng dữ liệu
+│   ├── scoring*.svg             # cách chấm điểm
+│   ├── webapp*.svg              # kiến trúc trang web
+│   ├── gpu/                     # nhật ký huấn luyện trên Kaggle
 │   ├── metrics.json             # số liệu trên tập kiểm tra
+│   ├── selection.json           # điểm validation dùng để chọn mô hình
 │   └── history.json             # kết quả của từng giai đoạn
 ├── notebooks/
 │   ├── bao_cao_ket_qua.ipynb    # báo cáo kết quả, đã chạy sẵn
-│   └── train_gpu.ipynb          # huấn luyện trên Colab hoặc Kaggle
+│   └── train_gpu.ipynb          # huấn luyện trên Kaggle, kèm kết quả đã chạy
 ├── scripts/train_gpu.bat        # huấn luyện trên Windows có GPU
 ├── src/pcbdefect/
 │   ├── classes.py               # bảng 10 lớp, ánh xạ ID của từng bộ
@@ -421,17 +498,18 @@ GitHub Actions chạy các lệnh trên sau mỗi lần push, và chạy cả `t
 │   ├── infer.py                 # suy luận bằng ONNX Runtime
 │   ├── train.py                 # huấn luyện
 │   ├── metrics.py, evaluate.py  # chỉ số và đánh giá
-│   ├── figures.py               # vẽ hình
+│   ├── export.py                # xuất ONNX, trọng số 16 bit
+│   ├── figures.py               # vẽ biểu đồ và hình ví dụ
 │   ├── diagram.py, isometric.py # vẽ sơ đồ phối cảnh, xuất SVG
 │   ├── webassets.py             # dữ liệu cho web
 │   └── __main__.py              # lệnh pcbdefect
 ├── tests/                       # kiểm thử Python và JavaScript
 ├── web/                         # ứng dụng web, không cần bước build
 │   ├── js/, css/                # từng phần của trang nằm trong một module riêng
-│   ├── model/                   # mô hình ONNX và ngưỡng tin cậy
+│   ├── model/                   # hai mô hình ONNX, ngưỡng tin cậy và cách phân việc
 │   ├── samples/, game/          # ảnh mẫu và ảnh cho phần Thử mắt
 │   └── sw.js                    # để trang chạy khi mất mạng
-├── weights/pcb10.pt             # trọng số PyTorch
+├── weights/                     # trọng số PyTorch của hai mô hình đang dùng và YOLOv8s
 ├── Nhom08_KiemTraThuongKy01.*   # báo cáo lần 1, giữ nguyên
 └── MODEL_CARD.md, CHANGELOG.md, CITATION.cff
 ```
@@ -440,7 +518,7 @@ GitHub Actions chạy các lệnh trên sau mỗi lần push, và chạy cả `t
 
 **Hạn chế**
 
-- Còn bỏ sót nhiều ở ảnh cận cảnh: mô hình chỉ tìm được 58% số lỗi dị vật trên mạch, 64% gai đồng và 65% xước đường mạch.
+- Còn bỏ sót nhiều ở ảnh cận cảnh: mô hình chỉ tìm được 61% số lỗi dị vật trên mạch, 71% gai đồng và 71% xước đường mạch.
 - Hay báo nhầm **thiếu lỗ** trên ảnh cả bo: recall 0,98 nhưng precision chỉ 0,25. Bo mẫu 08 luôn bị báo ở đúng 5 chân vuông. Bỏ riêng lớp này ra thì precision trung bình của 5 lớp còn lại là 0,97. Trên web có thể đặt bo chuẩn để bỏ qua các vị trí này.
 - Lỗi trong HRIPCB được ghép nhân tạo [17], nên kết quả trên bo mạch thật chụp ở điều kiện khác có thể thấp hơn.
 - Tập kiểm tra ảnh cả bo chỉ có hai mẫu bo.
@@ -449,7 +527,6 @@ GitHub Actions chạy các lệnh trên sau mỗi lần push, và chạy cả `t
 
 **Hướng phát triển**
 
-- Huấn luyện YOLOv8s ở 640 px trên GPU.
 - So sánh với Faster R-CNN [23], DETR [24] và RT-DETR [25] trên cùng tập kiểm tra.
 - Bổ sung DeepPCB [18] và ảnh bo mạch thật do nhóm tự chụp.
 - So trực tiếp với ảnh bo chuẩn, chẳng hạn bằng mạng tự mã hóa [20], để bắt những lỗi nằm ngoài 10 loại và bớt báo nhầm thiếu lỗ.
@@ -518,4 +595,5 @@ Thư viện Ultralytics dùng giấy phép AGPL-3.0. Ai muốn dùng lại mô h
 | [24] | N. Carion và cộng sự. *End-to-End Object Detection with Transformers*. ECCV 2020. [arXiv:2005.12872](https://arxiv.org/abs/2005.12872) | Hướng Transformer, khảo sát ở lần 1 |
 | [25] | Y. Zhao và cộng sự. *DETRs Beat YOLOs on Real-time Object Detection*. CVPR 2024. [arXiv:2304.08069](https://arxiv.org/abs/2304.08069) | Hướng phát triển, mục 10 |
 | [26] | Microsoft. *ONNX Runtime*. [onnxruntime.ai](https://onnxruntime.ai) | Chạy mô hình trong Python và trên web |
-| [27] | M. Wortsman và cộng sự. *Model soups: averaging weights of multiple fine-tuned models improves accuracy without increasing inference time*. ICML 2022. [arXiv:2203.05482](https://arxiv.org/abs/2203.05482) | Phương án trung bình trọng số, mục 5 |
+| [27] | M. Wortsman và cộng sự. *Model soups: averaging weights of multiple fine-tuned models improves accuracy without increasing inference time*. ICML 2022. [arXiv:2203.05482](https://arxiv.org/abs/2203.05482) | Phương án trung bình trọng số, mục 5.3 |
+| [28] | B. Efron, R. J. Tibshirani. *An Introduction to the Bootstrap*. Chapman & Hall/CRC, 1993. [doi:10.1201/9780429246593](https://doi.org/10.1201/9780429246593) | Khoảng tin cậy khi so mô hình, mục 5.3 |

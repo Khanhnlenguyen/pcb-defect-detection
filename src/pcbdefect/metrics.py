@@ -108,3 +108,65 @@ def confusion(samples, n_classes: int, conf: float = 0.25, iou_thr: float = 0.5)
         for j in np.flatnonzero(~used):
             m[int(truth[j, 4]), n_classes] += 1
     return m
+
+
+SIZES = (0, 12, 16, 24, 40, float("inf"))  # cạnh trung bình của khung, tính theo pixel
+
+
+def recall_by_size(samples, conf: float, bounds: tuple = SIZES) -> list[dict]:
+    """Tỉ lệ lỗi được tìm thấy đúng loại, chia theo kích thước của lỗi."""
+    n, found = np.zeros(len(bounds) - 1, int), np.zeros(len(bounds) - 1, int)
+    for pred, truth in samples:
+        for c in np.unique(truth[:, 4]):
+            t = truth[truth[:, 4] == c]
+            p = pred[(pred[:, 5] == c) & (pred[:, 4] >= conf)]
+            iou, used = iou_matrix(p, t), np.zeros(len(t), bool)
+            for i in np.argsort(-p[:, 4], kind="stable"):
+                row = np.where(used, -1, iou[i])
+                if row.max() >= 0.5:
+                    used[int(row.argmax())] = True
+            side = np.sqrt((t[:, 2] - t[:, 0]) * (t[:, 3] - t[:, 1]))
+            k = np.searchsorted(bounds, side, side="right") - 1
+            np.add.at(n, k, 1)
+            np.add.at(found, k[used], 1)
+    return [
+        {"from": a, "to": None if b == float("inf") else b, "n": int(x), "found": int(y)}
+        for a, b, x, y in zip(bounds, bounds[1:], n, found)
+    ]
+
+
+def bootstrap_gain(new: list, old: list, n_classes: int, rounds: int = 2000, seed: int = 0) -> tuple[float, float]:
+    """Khoảng 95% của phần mAP@0.5 mà `new` hơn `old`, khi bốc lại ngẫu nhiên các ảnh (bootstrap theo cặp).
+
+    `new` và `old` là dự đoán của hai phương án trên cùng danh sách ảnh. Nếu cả khoảng nằm trên 0
+    thì phần hơn không phải do may rủi của việc chọn ảnh.
+    """
+    n = len(new)
+    weights = np.random.default_rng(seed).multinomial(n, np.full(n, 1 / n), rounds).astype(np.float32)
+    total = np.zeros((2, rounds))
+    seen = np.zeros(rounds)
+    for c in range(n_classes):
+        count = np.array([(t[:, 4] == c).sum() for _, t in new], np.float32)
+        if not count.any():
+            continue
+        truth = weights @ count
+        valid = truth > 0
+        seen += valid
+        for k, samples in enumerate((new, old)):
+            hit, score, image = [], [], []
+            for i, (pred, t) in enumerate(samples):
+                p = pred[pred[:, 5] == c]
+                p = p[np.argsort(-p[:, 4], kind="stable")]
+                hit.append(match(p, t[t[:, 4] == c], 0.5))
+                score.append(p[:, 4])
+                image.append(np.full(len(p), i))
+            order = np.argsort(-np.concatenate(score), kind="stable")
+            hits, images = np.concatenate(hit)[order], np.concatenate(image)[order]
+            for r in np.flatnonzero(valid):
+                w = weights[r, images]
+                found, shown = np.cumsum(w * hits), np.cumsum(w)
+                precision = np.maximum.accumulate((found / np.maximum(shown, 1e-9))[::-1])[::-1]
+                at = np.searchsorted(found / truth[r], np.linspace(0, 1, 101) - 1e-6, side="left")
+                total[k, r] += np.append(precision, 0.0)[np.minimum(at, len(precision))].mean()
+    gain = (total[0] - total[1]) / np.maximum(seen, 1)
+    return float(np.quantile(gain, 0.025)), float(np.quantile(gain, 0.975))

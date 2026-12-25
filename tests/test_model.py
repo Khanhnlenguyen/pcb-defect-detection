@@ -1,6 +1,7 @@
 """Kiểm tra mô hình đi kèm chạy được và tìm đúng lỗi trên ảnh mẫu của web."""
 
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -8,6 +9,8 @@ import pytest
 from PIL import Image
 
 from pcbdefect.boxes import iou_matrix
+from pcbdefect.evaluate import plans
+from pcbdefect.export import halve
 from pcbdefect.infer import DEFAULT_MODEL, Detector
 
 WEB = Path(__file__).parents[1] / "web"
@@ -58,3 +61,39 @@ def test_cli_creates_output_folder(tmp_path, capsys):
     main(["detect", str(sample), "--out", str(tmp_path / "ket_qua")])
     assert (tmp_path / "ket_qua" / "ds_0375961_ket_qua.jpg").exists()
     assert json.loads(capsys.readouterr().out)["defects"]
+
+
+def test_two_models_share_the_views(tmp_path):
+    """Hai bản giống hệt nhau, mỗi bản nhìn hai lần, phải cho đúng kết quả của một mô hình nhìn bốn lần."""
+    pytest.importorskip("onnxruntime")
+    for name in ("pcb10.onnx", "pcb10_2.onnx"):
+        shutil.copyfile(DEFAULT_MODEL, tmp_path / name)
+    config = {"models": ["pcb10.onnx", "pcb10_2.onnx"], "conf": {"closeup": 0.25, "board": 0.25}}
+    one = {"thorough": plans(1, True)["mô hình 1"]}
+    for views, name in ((one, "a"), ({"thorough": plans(2, True)["phối hợp"]}, "b")):
+        (tmp_path / "config.json").write_text(json.dumps({**config, "views": {"closeup": views}}))
+        det = Detector(tmp_path / "pcb10.onnx")
+        assert len(det.sessions) == 2
+        one[name] = det(Image.open(WEB / "samples/ds_0375961.jpg"), mode="closeup")
+    assert one["a"] and one["a"] == one["b"]
+
+
+def test_half_precision_weights_keep_the_output(tmp_path):
+    """Lưu trọng số 16 bit không được làm đổi kết quả."""
+    pytest.importorskip("onnx")
+    halve(DEFAULT_MODEL, tmp_path / "half.onnx")
+    im = Image.open(WEB / "samples/ds_0375961.jpg")
+    a, b = (Detector(p)(im, conf=0.25, mode="closeup") for p in (DEFAULT_MODEL, tmp_path / "half.onnx"))
+    assert [d["class_id"] for d in a] == [d["class_id"] for d in b]
+    assert np.allclose([d["box"] for d in a], [d["box"] for d in b], atol=1)
+
+
+def test_current_model_is_replaced_only_with_evidence():
+    from pcbdefect.evaluate import choose
+
+    truth = np.array([[0, 0, 10, 10, 0]], float)
+    right, wrong = np.array([[0, 0, 10, 10, 0.9, 0]], float), np.array([[50, 50, 60, 60, 0.9, 0]], float)
+    old = [(right if i % 2 else wrong, truth) for i in range(40)]
+    lucky = [(right, truth) if i == 0 else s for i, s in enumerate(old)]  # chỉ hơn ở đúng một ảnh
+    assert choose({"mô hình 1": (0.51, lucky), "mô hình 2": (0.5, old)})[0] == "mô hình 2"
+    assert choose({"mô hình 1": (1.0, [(right, truth)] * 40), "mô hình 2": (0.5, old)})[0] == "mô hình 1"

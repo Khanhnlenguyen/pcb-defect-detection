@@ -2,7 +2,8 @@
 
 Mô hình học trên ô 226x226. Ảnh cận cảnh được đưa thẳng vào mô hình; ảnh cả bo
 mạch được đưa về 640x640 rồi quét bằng cửa sổ trượt và gộp kết quả bằng NMS.
-Chế độ quét kỹ chạy mỗi ô 4 lần (gốc, lật ngang, lật dọc, lật cả hai) rồi hợp nhất.
+Chế độ quét kỹ nhìn mỗi ô 4 lần (gốc, lật ngang, lật dọc, lật cả hai) rồi hợp nhất.
+config.json cạnh mô hình có thể khai báo nhiều mô hình và mỗi lượt nhìn dùng mô hình nào.
 
     pcbdefect detect anh.jpg --out ket_qua.jpg
 """
@@ -23,6 +24,10 @@ BOARD = 640
 PATCH_MAX = 320
 MODEL_DIR = Path(__file__).resolve().parents[2] / "web" / "model"
 DEFAULT_MODEL = MODEL_DIR / "pcb10.onnx"
+
+
+# Mỗi lượt nhìn: (lật ngang, lật dọc, số thứ tự mô hình).
+VIEWS = {"fast": [(0, 0, 0)], "thorough": [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0)]}
 
 
 def default_conf(mode: str, model: str | Path = DEFAULT_MODEL) -> float:
@@ -47,23 +52,31 @@ class Detector:
         options = ort.SessionOptions()
         options.intra_op_num_threads = threads
         self.model = Path(model)
-        self.session = ort.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
-        meta = self.session.get_inputs()[0]
+        config = self.model.with_name("config.json")
+        config = json.loads(config.read_text()) if config.exists() else {}
+        files = config.get("models", [])
+        if files[:1] != [self.model.name]:  # mô hình lẻ, không thuộc bộ khai báo trong config.json
+            config, files = {}, [self.model.name]
+        self.views = config.get("views", {})
+        self.sessions = [
+            ort.InferenceSession(str(self.model.with_name(f)), options, providers=["CPUExecutionProvider"]) for f in files
+        ]
+        meta = self.sessions[0].get_inputs()[0]
         self.name, self.side = meta.name, int(meta.shape[-1])
 
-    def _tile(self, tile: Image.Image, conf: float, thorough: bool):
+    def _tile(self, tile: Image.Image, conf: float, plan: list):
         """Dự đoán một ô, tọa độ theo pixel đầu vào của mô hình."""
         x = np.asarray(tile.resize((self.side, self.side), Image.BILINEAR), np.float32).transpose(2, 0, 1)[None] / 255
         views = []
-        for flip_x, flip_y in ((0, 0), (1, 0), (0, 1), (1, 1)) if thorough else ((0, 0),):
+        for flip_x, flip_y, m in plan:
             v = x[:, :, :: -1 if flip_y else 1, :: -1 if flip_x else 1]
-            raw = self.session.run(None, {self.name: np.ascontiguousarray(v)})[0][0].copy()
+            raw = self.sessions[m].run(None, {self.name: np.ascontiguousarray(v)})[0][0].copy()
             if flip_x:
                 raw[0] = self.side - raw[0]
             if flip_y:
                 raw[1] = self.side - raw[1]
             views.append(decode(raw, conf))
-        return fuse_views(views) if thorough else views[0]
+        return fuse_views(views) if len(views) > 1 else views[0]
 
     def __call__(
         self,
@@ -86,11 +99,13 @@ class Detector:
             work, size = image.resize((BOARD, BOARD), Image.BILINEAR), TILE
             starts = tile_starts(BOARD, TILE)
             tiles = [(x, y) for y in starts for x in starts]
-        # Khi quét kỹ, điểm được chia đều cho 4 bản nên phải lấy ứng viên ở ngưỡng thấp hơn.
-        floor = conf / 4 if thorough else conf
+        speed = "thorough" if thorough else "fast"
+        plan = self.views.get(mode, VIEWS)[speed]
+        # Điểm được chia đều cho các lượt nhìn nên phải lấy ứng viên ở ngưỡng thấp hơn.
+        floor = conf / len(plan)
         found = [np.zeros((0, 4))], [np.zeros(0)], [np.zeros(0, int)]
         for x0, y0 in tiles:
-            b, s, c = self._tile(work.crop((x0, y0, x0 + size, y0 + size)), floor, thorough)
+            b, s, c = self._tile(work.crop((x0, y0, x0 + size, y0 + size)), floor, plan)
             for acc, v in zip(found, (b * size / self.side + [x0, y0, x0, y0], s, c)):
                 acc.append(v)
         b, s, c = (np.concatenate(v) for v in found)

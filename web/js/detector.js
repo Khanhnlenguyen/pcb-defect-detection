@@ -84,22 +84,25 @@ export function sample(px, W, H, [x, y, w, h], side, flipX, flipY) {
 export const layout = (mode, W, H) => mode === 'closeup' ? [[0, 0, W, H]]
   : tileStarts(H, TILE).flatMap(y => tileStarts(W, TILE).map(x => [x, y, TILE, TILE]));
 
-// run(tensor) -> {data, dims}. onTile(i, tổng, ô theo tỉ lệ 0-1, lỗi ở ô vừa xong) được gọi trước mỗi ô.
-export async function detect(run, { pixels, width: W, height: H, mode, side, floor = 0.05, thr = 0.45, thorough = true }, onTile) {
+// Mỗi lượt nhìn: [lật ngang, lật dọc, số thứ tự mô hình].
+export const VIEWS = { fast: [[0, 0, 0]], thorough: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]] };
+
+// run(tensor, mô hình) -> {data, dims}. onTile(i, tổng, ô theo tỉ lệ 0-1, lỗi ở ô vừa xong) được gọi trước mỗi ô.
+export async function detect(run, { pixels, width: W, height: H, mode, side, floor = 0.05, thr = 0.45, thorough = true, views: all = VIEWS }, onTile) {
   const tiles = layout(mode, W, H), found = [];
-  const flips = thorough ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
+  const plan = all[thorough ? 'thorough' : 'fast'];
   for (let i = 0, last = 0; i < tiles.length; i++) {
     const [x, y, w, h] = tiles[i], views = [];
     onTile?.(i, tiles.length, [x / W, y / H, w / W, h / H], found.slice(last).filter(d => d.score >= 0.4));
     last = found.length;
-    for (const [fx, fy] of flips) {
-      const out = await run(sample(pixels, W, H, tiles[i], side, fx, fy));
-      views.push(decode(out.data, out.dims, floor / flips.length).map(d => {
+    for (const [fx, fy, m] of plan) {
+      const out = await run(sample(pixels, W, H, tiles[i], side, fx, fy), m);
+      views.push(decode(out.data, out.dims, floor / plan.length).map(d => {
         const [a, b, c, e] = d.box;
         return { ...d, box: [fx ? side - c : a, fy ? side - e : b, fx ? side - a : c, fy ? side - b : e] };
       }));
     }
-    for (const d of thorough ? fuse(views) : views[0]) {
+    for (const d of plan.length > 1 ? fuse(views) : views[0]) {
       if (d.score < floor) continue;
       const b = [d.box[0] / side * w + x, d.box[1] / side * h + y, d.box[2] / side * w + x, d.box[3] / side * h + y];
       found.push({ cls: d.cls, score: d.score, box: b.map((v, k) => Math.min(1, Math.max(0, v / (k % 2 ? H : W)))) });

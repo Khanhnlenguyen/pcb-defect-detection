@@ -43,5 +43,14 @@
    "Bước 5",
    "quét kỹ"
   ]
+ },
+ {
+  "name": "Ảnh cận cảnh dùng mô hình học trên GPU",
+  "closeup": 0.8209,
+  "board": 0.9561,
+  "short": [
+   "Bước 6",
+   "thêm GPU"
+  ]
  }
 ]

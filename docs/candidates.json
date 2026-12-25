@@ -1,0 +1,27 @@
+[
+ {
+  "name": "Mô hình 2: YOLOv8n, 416 px",
+  "note": "bốn giai đoạn trên CPU",
+  "closeup": 0.7981,
+  "board": 0.956
+ },
+ {
+  "name": "Mô hình 1: YOLOv8n, 416 px",
+  "note": "150 epoch trên GPU",
+  "closeup": 0.8208,
+  "board": 0.937
+ },
+ {
+  "name": "YOLOv8s, 640 px",
+  "note": "80 epoch trên GPU, 8 lần phép tính",
+  "closeup": 0.8232,
+  "board": 0.9726
+ },
+ {
+  "name": "Đang dùng trên web",
+  "note": "cận cảnh: số 1, cả bo: số 2",
+  "closeup": 0.8209,
+  "board": 0.9561,
+  "chosen": true
+ }
+]

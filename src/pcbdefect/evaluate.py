@@ -1,7 +1,7 @@
 """Đánh giá mô hình ONNX.
 
-Ngưỡng tin cậy được chọn trên validation (F1 cao nhất), sau đó mọi chỉ số được đo
-một lần trên test. Hai phép đo tách biệt:
+Mô hình dùng cho từng kiểu ảnh và ngưỡng tin cậy (F1 cao nhất) được chọn trên validation,
+sau đó mọi chỉ số được đo một lần trên test. Hai phép đo tách biệt:
 
 - closeup: ảnh cận cảnh của DsPCBSD+ (test = tập valid chính thức, không dùng để train).
 - board: ảnh cả bo HRIPCB, trên các bo mạch mô hình chưa từng thấy.
@@ -19,7 +19,7 @@ from PIL import Image
 from .boxes import parse_yolo, yolo_to_xyxy
 from .classes import CLASSES
 from .infer import Detector
-from .metrics import confusion, evaluate
+from .metrics import bootstrap_gain, confusion, evaluate, recall_by_size
 
 SETS = {
     "closeup": {"val": ("val", "ds_*.jpg"), "test": ("test", "ds_*.jpg"), "floor": 0.001, "iou": 0.6},
@@ -63,6 +63,35 @@ def summarise(samples, conf: float) -> dict:
     }
 
 
+def plans(n: int, thorough: bool) -> dict[str, list]:
+    """Các cách phân việc cho n mô hình: mỗi lượt nhìn là (lật ngang, lật dọc, số thứ tự mô hình)."""
+    flips = [(0, 0), (1, 0), (0, 1), (1, 1)] if thorough else [(0, 0)]
+    out = {f"mô hình {m + 1}": [(x, y, m) for x, y in flips] for m in range(n)}
+    if thorough and n == 2:  # mỗi mô hình nhìn hai hướng ngược nhau
+        out["phối hợp"] = [(0, 0, 0), (1, 1, 0), (1, 0, 1), (0, 1, 1)]
+    return out
+
+
+def choose(tried: dict[str, tuple[float, list]]) -> tuple[str, dict]:
+    """Chọn phương án từ {tên: (mAP@0.5, dự đoán)} trên validation.
+
+    Phương án cuối cùng chỉ gồm mô hình đang dùng (mô hình cuối trong danh sách). Nó chỉ bị thay khi có phương án
+    hơn nó rõ ràng, tức là khoảng 95% của phần hơn nằm trọn trên 0. Tập validation ảnh cả bo chỉ có một mẫu bo,
+    nên hơn vài phần nghìn chưa nói lên điều gì.
+    """
+    current = [k for k in tried if k.startswith("mô hình")][-1]
+    report = {k: {"ap50": ap} for k, (ap, _) in tried.items()}
+    better = []
+    for name, (ap, samples) in tried.items():
+        if name != current:
+            low, high = bootstrap_gain(samples, tried[current][1], len(CLASSES))
+            report[name]["gain"] = [round(low, 4), round(high, 4)]
+            better += [(ap, name)] if low > 0 else []
+    best = max(better)[1] if better else current
+    report[best]["chosen"] = True
+    return best, report
+
+
 def clean(x):
     """NaN không hợp lệ trong JSON."""
     if isinstance(x, dict):
@@ -73,19 +102,35 @@ def clean(x):
 
 
 def run(data: Path, model: Path, out: Path) -> dict:
-    detector, result, config = Detector(model), {}, {"name": "", "input": 0, "conf": {}, "conf_fast": {}}
-    config["input"] = detector.side
-    old = model.with_name("config.json")  # tên kiến trúc do lệnh export ghi
-    config["name"] = json.loads(old.read_text()).get("name", "YOLOv8") if old.exists() else "YOLOv8"
+    old = model.with_name("config.json")  # tên kiến trúc và danh sách mô hình do lệnh export ghi
+    old = json.loads(old.read_text()) if old.exists() else {}
+    detector, result = Detector(model), {}
+    config = {"name": "YOLOv8", **old, "input": detector.side, "conf": {}, "conf_fast": {}}
+    choices: dict = {}
     for mode in SETS:
+        detector.views[mode], choices[mode] = {}, {}
         for thorough in (True, False):
-            conf = best_conf(collect(detector, data, mode, "val", thorough))
-            report = summarise(collect(detector, data, mode, "test", thorough), conf)
+            speed, tried = "thorough" if thorough else "fast", {}
+            for name, plan in plans(len(detector.sessions), thorough).items():
+                detector.views[mode][speed] = plan
+                samples = collect(detector, data, mode, "val", thorough)
+                tried[name] = (summarise(samples, 0.25)["mean"]["ap50"], samples)
+                print(f"{mode:8} {'quét kỹ' if thorough else 'nhanh  '} validation, {name}: {tried[name][0]:.4f}", flush=True)
+            best, choices[mode][speed] = choose(tried)
+            detector.views[mode][speed] = plans(len(detector.sessions), thorough)[best]
+            conf = best_conf(tried[best][1])
+            samples = collect(detector, data, mode, "test", thorough)
+            report = summarise(samples, conf)
             if thorough:
                 result[mode], config["conf"][mode] = report, conf
+                if mode == "closeup":  # mọi ảnh cận cảnh cùng cỡ nên pixel so được với nhau
+                    report["sizes"] = recall_by_size(samples, conf)
             else:
                 result[mode]["fast"], config["conf_fast"][mode] = {"conf": conf, "mean": report["mean"]}, conf
             print(f"{mode:8} {'quét kỹ' if thorough else 'nhanh  '} ngưỡng {conf:.3f}", report["mean"], flush=True)
     out.write_text(json.dumps(clean(result), separators=(",", ":")))
+    if len(detector.sessions) > 1:
+        config["views"] = detector.views
+        out.with_name("selection.json").write_text(json.dumps(choices, indent=1, ensure_ascii=False), encoding="utf-8")
     model.with_name("config.json").write_text(json.dumps(config, indent=1))
     return result

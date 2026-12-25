@@ -26,6 +26,7 @@ LIGHT = {
     "accent": "#cf7a45",
     "accent_ink": "#a0480f",
     "good": "#14784c",
+    "warn": "#c98a00",
     "bad": "#d8371f",
     "base": "#ffffff",
     "mark": "#ffd21f",
@@ -42,6 +43,7 @@ DARK = {
     "accent": "#e0935f",
     "accent_ink": "#eba272",
     "good": "#5fd690",
+    "warn": "#ffc933",
     "bad": "#ff7561",
     "base": "#14211b",
     "mark": "#ffd21f",
@@ -152,6 +154,28 @@ class Scene:
                 (end[0] - 9 * ux + 4 * uy, end[1] - 9 * uy - 4 * ux),
             ]
             self.add("path", d="M" + "L".join(f"{a:.1f} {b:.1f}" for a, b in tip) + "Z", fill=self.t.get(color, color))
+
+    def rect(self, x: float, y: float, w: float, h: float, fill="none", edge="hair", width: float = 1, dash: str = "") -> None:
+        look = {"fill": self.t.get(fill, fill), "stroke": self.t.get(edge, edge), "stroke_width": width}
+        self.add("rect", x=x, y=y, width=w, height=h, rx=8, **look, **({"stroke_dasharray": dash} if dash else {}))
+
+    def box(self, x: float, y: float, w: float, h: float, name: str, notes: list[str], tag: str = "", focal: bool = False) -> None:
+        """Một khối trong sơ đồ kiến trúc: nhãn nhỏ ở góc, tên đậm, vài dòng giải thích."""
+        self.rect(x, y, w, h, "base", "accent" if focal else "hair", 1.8 if focal else 1)
+        top = y + 24
+        if tag:
+            self.text(tag, x + 14, top, 11.5, "accent_ink" if focal else "soft")
+            top += 22
+        self.text(name, x + 14, top, 15.5, "accent_ink" if focal else "ink", "b")
+        for i, row in enumerate(notes):
+            self.text(row, x + 14, top + 21 + i * 17, 12.5, "soft")
+
+    def photo(self, im: Image.Image, x: float, y: float, w: float, h: float) -> None:
+        """Ảnh phẳng, viền mảnh."""
+        self.body.append(
+            f'<image x="{x}" y="{y}" width="{w}" height="{h}" preserveAspectRatio="none" href="data:image/jpeg;base64,{self.picture(im)}"/>'
+        )
+        self.add("rect", x=x, y=y, width=w, height=h, fill="none", stroke=self.t["hair"], stroke_width=1)
 
     # ---------- phối cảnh ----------
     def at(self, o: tuple[float, float], c: float, x: float, y: float, z: float = 0) -> tuple[float, float]:

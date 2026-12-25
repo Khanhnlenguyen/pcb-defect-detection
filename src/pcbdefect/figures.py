@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import json
+import tempfile
 from pathlib import Path
 
 import matplotlib
@@ -14,6 +15,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib import font_manager
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Rectangle
 from PIL import Image
@@ -23,13 +25,43 @@ from .classes import CLASSES, CLASSES_VI, HRIPCB_TO_UNIFIED
 from .infer import BOARD, TILE, Detector
 from .prepare import remap, source_stem, upright_images
 
-BLUE, ORANGE, INK, MUTED, GRID, YELLOW = "#257de0", "#f47230", "#191919", "#666666", "#e6e6e6", "#ffe100"
+# Cùng bảng màu và phông chữ với trang web và các sơ đồ SVG: xanh lớp phủ, cam đồng.
+MAIN, PALE, SECOND, INK, MUTED, GRID, YELLOW = "#14784c", "#b7d6c5", "#cf7a45", "#10211a", "#4d5f56", "#e3e9e4", "#ffe100"
 NAMES = [f"{v}\n{e}" for v, e in zip(CLASSES_VI, CLASSES)]
-SEQ = LinearSegmentedColormap.from_list("seq", ["#ffffff", "#9cc6f5", BLUE, "#0b3a75"])
+SEQ = LinearSegmentedColormap.from_list("seq", ["#ffffff", "#a5cdb7", MAIN, "#07301f"])
 JPG = {"quality": 88}
 
+
+
+def fonts(folder: Path = Path(__file__).parents[2] / "web" / "fonts") -> list[str]:
+    """Nạp Be Vietnam Pro của trang web cho matplotlib. Mỗi bộ ký tự là một họ phông riêng, chữ thiếu ở họ này sẽ lấy ở họ sau."""
+    try:
+        from fontTools.ttLib import TTFont
+    except ImportError:
+        return []
+    families, temp = [], Path(tempfile.mkdtemp(prefix="pcb-font-"))
+    for part in ("latin", "vietnamese", "latin-ext"):
+        family = f"Be Vietnam Pro {part}"
+        for weight in (400, 600):
+            source = folder / f"be-vietnam-pro-{part}-{weight}.woff2"
+            if not source.exists():
+                return []
+            font = TTFont(source)
+            font.flavor = None
+            for name in font["name"].names:
+                if name.nameID in (1, 16):
+                    name.string = family
+                elif name.nameID in (2, 17):
+                    name.string = "SemiBold" if weight == 600 else "Regular"
+            font["OS/2"].usWeightClass = weight
+            font.save(temp / f"{part}-{weight}.ttf")
+            font_manager.fontManager.addfont(temp / f"{part}-{weight}.ttf")
+        families.append(family)
+    return families
+
+
 plt.rcParams.update({
-    "font.family": ["Inter", "DejaVu Sans"], "font.size": 11, "axes.edgecolor": GRID, "axes.labelcolor": MUTED,
+    "font.family": [*fonts(), "DejaVu Sans"], "font.size": 11, "axes.edgecolor": GRID, "axes.labelcolor": MUTED,
     "text.color": INK, "xtick.color": MUTED, "ytick.color": INK, "axes.spines.top": False, "axes.spines.right": False,
     "figure.dpi": 150, "savefig.bbox": "tight", "savefig.facecolor": "white", "axes.titleweight": "semibold",
     "axes.titlelocation": "left", "axes.titlesize": 14,
@@ -89,8 +121,8 @@ def composition(data: Path, out: Path) -> None:
     order = np.argsort(n["ds"] + n["hri"])
     fig, ax = plt.subplots(figsize=(9, 5.6))
     y = np.arange(len(CLASSES))
-    ax.barh(y, n["ds"][order], color=BLUE, height=0.62, label="DsPCBSD+", edgecolor="white", linewidth=1.5)
-    ax.barh(y, n["hri"][order], left=n["ds"][order], color=ORANGE, height=0.62, label="HRIPCB (đã cắt ô)", edgecolor="white", linewidth=1.5)
+    ax.barh(y, n["ds"][order], color=MAIN, height=0.62, label="DsPCBSD+", edgecolor="white", linewidth=1.5)
+    ax.barh(y, n["hri"][order], left=n["ds"][order], color=SECOND, height=0.62, label="HRIPCB (đã cắt ô)", edgecolor="white", linewidth=1.5)
     for i, k in enumerate(order):
         ax.text(n["ds"][k] + n["hri"][k] + 50, i, vn(n["ds"][k] + n["hri"][k]), va="center")
     ax.set_yticks(y, [NAMES[k] for k in order], fontsize=9.5)
@@ -129,8 +161,8 @@ def sizes(data: Path, out: Path) -> None:
     fig, ax = plt.subplots(figsize=(9, 5.6))
     for i, k in enumerate(order):
         lo, q1, md, q3, hi = np.percentile(px[k], [5, 25, 50, 75, 95])
-        ax.plot([lo, hi], [i, i], color="#b9d5f6", lw=3, solid_capstyle="round")
-        ax.plot([q1, q3], [i, i], color=BLUE, lw=9, solid_capstyle="round")
+        ax.plot([lo, hi], [i, i], color=PALE, lw=3, solid_capstyle="round")
+        ax.plot([q1, q3], [i, i], color=MAIN, lw=9, solid_capstyle="round")
         ax.plot(md, i, "o", color="white", ms=6, mec=INK, mew=1.4, zorder=3)
         ax.text(hi + 3, i, f"{md:.0f} px", va="center")
     ax.set_yticks(range(len(order)), [NAMES[k] for k in order], fontsize=9.5)
@@ -226,8 +258,8 @@ def sliding_window(data: Path, out: Path, det: Detector, stem: str = "08_short_0
 
 def four_views(data: Path, out: Path, det: Detector) -> None:
     """Ví dụ ảnh mà quét một lần bỏ sót còn quét kỹ thì tìm được."""
-    folder, pick = data / "val", None
-    for f in sorted((folder / "images").glob("ds_*.jpg"))[:500]:
+    folder, pick, best = data / "val", None, 0
+    for f in sorted((folder / "images").glob("ds_*.jpg")):
         im, truth = sample(folder, f.stem)
         if not 2 <= len(truth) <= 6:
             continue
@@ -236,12 +268,14 @@ def four_views(data: Path, out: Path, det: Detector) -> None:
                 return 0
             iou = iou_matrix(truth[:, 1:], np.array([d["box"] for d in dets]))
             return int(((iou > 0.5) & (truth[:, :1] == [[d["class_id"] for d in dets]])).any(1).sum())
-        fast, full = det(im, conf=0.3, mode="closeup", thorough=False), det(im, conf=0.3, mode="closeup")
-        if hits(full) == len(truth) == len(full) and hits(fast) <= len(truth) - 2:
-            pick = (im, truth, fast, full)
-            break
+        fast, full = det(im, mode="closeup", thorough=False), det(im, mode="closeup")
+        gain = hits(full) - hits(fast)
+        if hits(full) == len(truth) == len(full) and hits(fast) == len(fast) and gain > best:
+            pick, best = (im, truth, fast, full), gain
+            if gain >= 2:
+                break
     if pick is None:
-        return
+        raise SystemExit("Không có ảnh nào mà quét kỹ tìm được nhiều hơn quét nhanh.")
     im, truth, fast, full = pick
     turn = Image.Transpose
     flips = [im, *(im.transpose(t) for t in (turn.FLIP_LEFT_RIGHT, turn.FLIP_TOP_BOTTOM, turn.ROTATE_180))]
@@ -272,11 +306,11 @@ def curves(runs: list[Path], out: Path) -> None:
     ep = [r["epoch"] for r in rows]
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.6))
     for ax, key, title in zip(axes, ("box_loss", "cls_loss", "dfl_loss"), ("Box loss", "Class loss", "DFL loss")):
-        for part, color in (("train", BLUE), ("val", ORANGE)):
+        for part, color in (("train", MAIN), ("val", SECOND)):
             ax.plot(ep, [r[f"{part}/{key}"] for r in rows], color=color, lw=2, label=part)
         ax.set_title(title, fontsize=12)
     axes[0].legend(frameon=False)
-    for key, color, lab in (("metrics/mAP50(B)", BLUE, "mAP@0.5"), ("metrics/mAP50-95(B)", ORANGE, "mAP@0.5:0.95")):
+    for key, color, lab in (("metrics/mAP50(B)", MAIN, "mAP@0.5"), ("metrics/mAP50-95(B)", SECOND, "mAP@0.5:0.95")):
         v = [r[key] for r in rows]
         axes[3].plot(ep, v, color=color, lw=2)
         axes[3].annotate(f"{lab}\n{dec(v[-1])}", (ep[-1], v[-1]), xytext=(6, 0), textcoords="offset points", va="center", fontsize=10)
@@ -293,6 +327,61 @@ def curves(runs: list[Path], out: Path) -> None:
     finish(fig, out / "training_curves.png")
 
 
+def gpu_curves(folder: Path, out: Path) -> None:
+    """Hai lần huấn luyện trên GPU: mAP trên validation theo epoch và theo số giờ."""
+    runs = [(f, [{k.strip(): float(v) for k, v in r.items()} for r in csv.DictReader(open(f))]) for f in sorted(folder.glob("*.csv"))]
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+    for (f, rows), color in zip(runs, (MAIN, SECOND)):
+        arch, side = f.stem.split("_")
+        name = f"{arch.replace('yolo', 'YOLO')}, {side} px"
+        ep, hours = [r["epoch"] for r in rows], [r["time"] / 3600 for r in rows]
+        ap = [r["metrics/mAP50(B)"] for r in rows]
+        axes[0].plot(ep, ap, color=color, lw=2.2, label=name)
+        axes[1].plot(hours, ap, color=color, lw=2.2)
+        best = int(np.argmax(ap))
+        for ax, x in ((axes[0], ep[best]), (axes[1], hours[best])):
+            ax.plot(x, ap[best], "o", ms=8, color=color, mec="white", mew=1.5, zorder=4)
+            ax.annotate(dec(ap[best], 3), (x, ap[best]), xytext=(0, 9), textcoords="offset points", ha="center", fontsize=10)
+        axes[2].plot(ep, [r["val/box_loss"] for r in rows], color=color, lw=2.2)
+        axes[2].plot(ep, [r["train/box_loss"] for r in rows], color=color, lw=1.6, ls=(0, (4, 3)))
+    titles = "mAP@0.5 theo epoch", "mAP@0.5 theo thời gian", "Box loss (nét đứt: huấn luyện)"
+    for ax, title, label in zip(axes, titles, ("Epoch", "Giờ, mỗi mô hình một GPU T4", "Epoch")):
+        ax.set_title(title, fontsize=12.5)
+        ax.set_xlabel(label)
+        ax.grid(axis="y", color=GRID)
+        ax.set_axisbelow(True)
+        ax.tick_params(length=0)
+        ax.yaxis.set_major_formatter(lambda x, _: dec(x, 1))
+    for ax in axes[:2]:
+        ax.set_ylim(None, 0.88)
+    axes[1].xaxis.set_major_formatter(lambda x, _: dec(x, 1).replace(",0", ""))
+    axes[0].legend(frameon=False, loc="lower right")
+    fig.tight_layout()
+    finish(fig, out / "gpu_curves.png")
+
+
+def candidates(rows: list[dict], out: Path) -> None:
+    """rows: [{name, note, closeup, board, chosen}], mAP@0.5 của các phương án trên cùng tập kiểm tra."""
+    fig, axes = plt.subplots(1, 2, figsize=(15, 0.72 * len(rows) + 1.3), sharey=True)
+    y = np.arange(len(rows))[::-1]
+    for ax, key, title in zip(axes, ("closeup", "board"), ("Ảnh cận cảnh", "Ảnh cả bo mạch")):
+        v = [r[key] for r in rows]
+        low = min(v) - 0.03
+        ax.hlines(y, low, v, color=GRID, lw=3)
+        for yy, x, r in zip(y, v, rows):
+            ax.plot(x, yy, "o", ms=12, color=MAIN if r.get("chosen") else PALE, mec=MAIN, mew=1.4)
+            ax.text(x + 0.0035, yy, dec(x, 3), va="center", fontweight="semibold" if r.get("chosen") else "normal")
+        ax.set_yticks(y, [f"{r['name']}\n{r['note']}" for r in rows], fontsize=10)
+        ax.set_xlim(low, max(v) + 0.02)
+        ax.set_ylim(-0.6, len(rows) - 0.4)
+        ax.set_xticks([])
+        ax.spines[:].set_visible(False)
+        ax.tick_params(length=0)
+        ax.set_title(f"mAP@0.5, {title.lower()}", fontsize=13)
+    fig.tight_layout()
+    finish(fig, out / "candidates.png")
+
+
 def per_class(metrics: dict, out: Path) -> None:
     fig, axes = plt.subplots(1, 2, figsize=(16, 5.4), gridspec_kw={"width_ratios": [1, 1], "wspace": 0.38})
     for ax, key, title in zip(axes, ("closeup", "board"), ("Ảnh cận cảnh", "Ảnh cả bo mạch")):
@@ -301,8 +390,8 @@ def per_class(metrics: dict, out: Path) -> None:
         y = np.arange(len(names))
         lo, hi = ([m["classes"][k][a] for k in names] for a in ("ap50_95", "ap50"))
         ax.hlines(y, lo, hi, color="#d0d0d0", lw=3)
-        ax.plot(hi, y, "o", color=BLUE, ms=10, label="AP@0.5")
-        ax.plot(lo, y, "o", color=ORANGE, ms=10, label="AP@0.5:0.95")
+        ax.plot(hi, y, "o", color=MAIN, ms=10, label="AP@0.5")
+        ax.plot(lo, y, "o", color=SECOND, ms=10, label="AP@0.5:0.95")
         for i in y:
             ax.text(hi[i] + 0.025, i, dec(hi[i]), va="center")
             ax.text(lo[i] - 0.025, i, dec(lo[i]), va="center", ha="right")
@@ -326,8 +415,8 @@ def pr_curves(metrics: dict, out: Path) -> None:
     for ax, name in zip(axes.flat, names):
         for other in names:
             ax.plot(x, m["pr"][other], color="#dcdcdc", lw=1)
-        ax.fill_between(x, m["pr"][name], color=BLUE, alpha=0.14, lw=0)
-        ax.plot(x, m["pr"][name], color=BLUE, lw=2.4)
+        ax.fill_between(x, m["pr"][name], color=MAIN, alpha=0.14, lw=0)
+        ax.plot(x, m["pr"][name], color=MAIN, lw=2.4)
         ax.set_title(CLASSES_VI[CLASSES.index(name)], fontsize=12)
         ax.text(0.05, 0.07, f"AP {dec(m['classes'][name]['ap50'])}", fontsize=13, fontweight="semibold")
         ax.set_xlim(0, 1)
@@ -348,7 +437,7 @@ def threshold(metrics: dict, out: Path) -> None:
         m = metrics[key]
         c = {k: np.array([np.nan if v is None else v for v in vs], float) for k, vs in m["curve"].items()}
         at = int(np.abs(c["conf"] - m["conf"]).argmin())
-        lines = ("precision", "Precision", ORANGE, "-"), ("recall", "Recall", BLUE, "-"), ("f1", "F1", MUTED, (0, (4, 3)))
+        lines = ("precision", "Precision", SECOND, "-"), ("recall", "Recall", MAIN, "-"), ("f1", "F1", MUTED, (0, (4, 3)))
         for k, name, color, ls in lines:
             ax.plot(c["conf"], c[k], color=color, lw=2.4, ls=ls, label=name)
             ax.plot(c["conf"][at], c[k][at], "o", color=color, ms=8, mec="white", mew=1.5)
@@ -443,13 +532,64 @@ def failures(data: Path, out: Path, det: Detector, n: int = 6, scan: int = 420) 
     finish(fig, out / "failures.jpg")
 
 
+def recall_sizes(metrics: dict, out: Path) -> None:
+    """Lỗi càng nhỏ càng dễ bị bỏ sót."""
+    rows = metrics["closeup"]["sizes"]
+    fig, ax = plt.subplots(figsize=(10, 3.4))
+    y = np.arange(len(rows))[::-1]
+    share = [r["found"] / max(r["n"], 1) for r in rows]
+    label = lambda a, b: f"Dưới {b} px" if not a else f"{a} đến {b} px" if b else f"Trên {a} px"
+    names = [label(r["from"], r["to"]) for r in rows]
+    ax.barh(y, 1, color="#eef2ee", height=0.6)
+    ax.barh(y, share, color=MAIN, height=0.6)
+    for yy, s, r in zip(y, share, rows):
+        ax.text(s - 0.012, yy, f"{s:.0%}", va="center", ha="right", color="white", fontweight="semibold")
+        ax.text(1.012, yy, f"{vn(r['found'])} trên {vn(r['n'])} lỗi", va="center", color=MUTED, fontsize=10)
+    ax.set_yticks(y, names)
+    ax.set_xlim(0, 1.2)
+    ax.set_xticks([])
+    ax.spines[:].set_visible(False)
+    ax.tick_params(length=0)
+    ax.set_title("Tỉ lệ lỗi tìm được theo kích thước lỗi, ảnh cận cảnh 226×226", pad=10, fontsize=13)
+    finish(fig, out / "recall_by_size.png")
+
+
+def board_map(raw: Path, out: Path) -> None:
+    """Mười mẫu bo của HRIPCB và chỗ có lỗi trên từng mẫu, màu viền cho biết bo dùng để làm gì."""
+    from .prepare import TEST_BOARDS, VAL_BOARDS
+
+    files = {source_stem(f.name): f for f in sorted(upright_images(sorted((raw / "HRIPCB").glob("*/images/*.jpg"))))}  # mỗi ảnh gốc một lần
+    boards: dict[str, list] = {}
+    for path in files.values():
+        boards.setdefault(path.name[:2], []).append(path)
+    role = lambda k: ("Kiểm tra", SECOND) if k in TEST_BOARDS else ("Validation", "#2f6db5") if k in VAL_BOARDS else ("Huấn luyện", MAIN)
+    order = sorted(boards, key=lambda k: (["Huấn luyện", "Validation", "Kiểm tra"].index(role(k)[0]), k))
+    fig, axes = plt.subplots(2, 5, figsize=(16, 7))
+    for ax, key in zip(axes.flat, order):
+        im = Image.open(boards[key][0]).convert("RGB")
+        spots = [
+            parse_yolo((p.parents[1] / "labels" / f"{p.stem}.txt").read_text(encoding="utf-8")) for p in boards[key]
+        ]
+        pts = np.concatenate([s[:, 1:3] for s in spots if len(s)])
+        ax.imshow(np.asarray(im) * 0.55 / 255)
+        ax.plot(pts[:, 0] * im.width, pts[:, 1] * im.height, "o", ms=3.4, color=YELLOW, mec="#07301f", mew=0.4, alpha=0.95)
+        name, color = role(key)
+        bare(ax)
+        ax.set_aspect("auto")
+        ax.spines[:].set(visible=True, color=color, linewidth=3)
+        ax.set_title(f"Bo {key}: {name}", fontsize=12, color=color)
+        ax.set_xlabel(f"{len(boards[key])} ảnh, {vn(len(pts))} lỗi", fontsize=10)
+    fig.tight_layout(h_pad=1.6)
+    finish(fig, out / "board_map.jpg")
+
+
 def progress(history: list[dict], out: Path) -> None:
     """history: [{name, closeup, board}], mAP@0.5 trên cùng một tập test."""
     fig, axes = plt.subplots(1, 2, figsize=(15, 0.62 * len(history) + 1.3), sharey=True)
     y = np.arange(len(history))[::-1]
     for ax, key, title in zip(axes, ("closeup", "board"), ("Ảnh cận cảnh", "Ảnh cả bo mạch")):
         v = [h[key] for h in history]
-        ax.barh(y, v, color=[BLUE if i == len(v) - 1 else "#b9d5f6" for i in range(len(v))], height=0.62)
+        ax.barh(y, v, color=[MAIN if i == len(v) - 1 else PALE for i in range(len(v))], height=0.62)
         for yy, x in zip(y, v):
             ax.text(x + 0.012, yy, dec(x, 3), va="center", fontweight="semibold" if yy == 0 else "normal")
         ax.set_yticks(y, [h["name"] for h in history])
@@ -468,13 +608,18 @@ def run(data: Path, raw: Path, docs: Path, runs: list[Path], only: str | None = 
     composition(data, out), gallery(data, out), sizes(data, out), wrong_names(data, out)
     if (raw / "HRIPCB").exists():
         rotated_labels(raw, out)
+        board_map(raw, out)
     if only == "data":
         return
     det, metrics = Detector(), json.loads((docs / "metrics.json").read_text())
     sliding_window(data, out, det), four_views(data, out, det)
-    per_class(metrics, out), pr_curves(metrics, out), threshold(metrics, out), confusion_figure(metrics, out)
+    per_class(metrics, out), recall_sizes(metrics, out), pr_curves(metrics, out), threshold(metrics, out), confusion_figure(metrics, out)
     predictions(data, out, det), boards(data, out, det), failures(data, out, det)
     if runs:
         curves(runs, out)
+    if (docs / "gpu").exists():
+        gpu_curves(docs / "gpu", out)
+    if (docs / "candidates.json").exists():
+        candidates(json.loads((docs / "candidates.json").read_text(encoding="utf-8")), out)
     if (docs / "history.json").exists():
         progress(json.loads((docs / "history.json").read_text(encoding="utf-8")), out)

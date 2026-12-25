@@ -77,3 +77,11 @@ test('thử mắt: hai lỗi sát nhau, chỉ hai lần thì tính hai lỗi', (
   const truth = [[0.1, 0.1, 0.2, 0.2], [0.18, 0.1, 0.28, 0.2]];
   assert.equal(tally([[0.19, 0.15], [0.19, 0.15]], truth, 0.03).hit, 2);
 });
+test('detect: mỗi lượt nhìn dùng đúng mô hình đã khai báo', async () => {
+  const used = [], run = async (t, m) => { used.push(m); return { data: Float32Array.from([16, 16, 8, 8, m ? 0.6 : 0.8]), dims: [1, 5, 1] }; };
+  const job = { pixels: new Uint8ClampedArray(32 * 32 * 4), width: 32, height: 32, mode: 'closeup', side: 32 };
+  const views = { fast: [[0, 0, 1]], thorough: [[0, 0, 0], [1, 1, 0], [1, 0, 1], [0, 1, 1]] };
+  const [both] = await detect(run, { ...job, views }), [fast] = await detect(run, { ...job, views, thorough: false });
+  assert.deepEqual(used, [0, 0, 1, 1, 1]);
+  near(both.score, 0.7); near(fast.score, 0.6);
+});

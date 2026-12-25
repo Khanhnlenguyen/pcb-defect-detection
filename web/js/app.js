@@ -85,4 +85,4 @@ boot(value => { $('chipBar').value = value; $('chipText').textContent = `Đang t
   .then(({ config, threads }) => { $('chip').querySelector('strong').textContent = config.name; $('speed').value = state.thorough ? '1' : '0'; $('chipBar').hidden = true; $('chipText').replaceChildren('Sẵn sàng', el('br'), `10 loại lỗi, ${threads > 1 ? `${threads} luồng` : '1 luồng'}`); $('note').textContent = $('note').textContent === 'Đang tải mô hình' ? '' : $('note').textContent; })
   .catch(e => { console.error(e); $('chipBar').hidden = true; $('chipText').textContent = 'Không tải được mô hình'; });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

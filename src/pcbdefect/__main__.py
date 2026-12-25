@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sys
 from pathlib import Path
 
@@ -32,7 +31,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("train", help="huấn luyện YOLOv8 (xem pcbdefect train --help)", add_help=False)
 
     x = sub.add_parser("export", help="xuất trọng số .pt sang ONNX và đưa vào web/")
-    x.add_argument("weights", type=Path)
+    x.add_argument("weights", type=Path, nargs="+", help="một hoặc nhiều file .pt cùng cỡ ảnh")
     x.add_argument("--imgsz", type=int, default=416)
 
     e = sub.add_parser("evaluate", help="chọn ngưỡng trên validation và đo trên test")
@@ -78,17 +77,9 @@ def main(argv: list[str] | None = None) -> None:
 
         print(json.dumps(prepare(a.raw, a.out, board_crops=a.board_crops), indent=2, ensure_ascii=False))
     elif a.command == "export":
-        from ultralytics import YOLO
+        from .export import main as export
 
-        from .infer import DEFAULT_MODEL
-
-        model = YOLO(a.weights)
-        size = {16: "n", 32: "s", 48: "m", 64: "l", 80: "x"}.get(model.model.model[0].conv.out_channels, "")
-        shutil.copyfile(model.export(format="onnx", imgsz=a.imgsz, opset=17, simplify=True), DEFAULT_MODEL)
-        config = DEFAULT_MODEL.with_name("config.json")
-        old = json.loads(config.read_text()) if config.exists() else {}
-        config.write_text(json.dumps({**old, "name": f"YOLOv8{size}", "input": a.imgsz}, indent=1))
-        print(f"Đã ghi {DEFAULT_MODEL}. Chạy tiếp: pcbdefect evaluate")
+        export(a.weights, a.imgsz)
     elif a.command == "evaluate":
         from .evaluate import run
         from .infer import DEFAULT_MODEL

@@ -6,7 +6,7 @@ import { shown, skipped, state, threshold } from './state.js';
 const picture = (canvas, cls) => el('img', { src: canvas.toDataURL('image/jpeg', 0.9), className: cls || '', alt: '' });
 const facts = rows => el('dl', {}, ...rows.filter(r => r[1]).flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]));
 const table = (head, rows) => el('table', {}, el('thead', {}, el('tr', {}, ...head.map(t => el('th', { textContent: t })))), el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.map(c => el('td', {}, c))))));
-const foot = () => el('p', { className: 'foot', textContent: `Lập bằng pcb-defect-detection.netlify.app, mô hình ${state.config.name} 10 lớp. Kết quả chỉ để tham khảo, không thay cho nghiệm thu.` });
+const foot = () => el('p', { className: 'foot', textContent: `Lập bằng trang Soi lỗi bo mạch in, mô hình ${state.config.name} 10 lớp. Kết quả chỉ để tham khảo, không thay cho nghiệm thu.` });
 
 // Ghi rõ trên giấy những gì đã được bỏ qua theo bo chuẩn.
 const skipNote = items => {
